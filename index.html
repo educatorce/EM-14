@@ -147,6 +147,10 @@ nav{margin:12px 0 2px;gap:6px}
       </fieldset>
       <label><span class="row">Ataque <output id="attackOut"></output></span><input type="range" id="attack" min="5" max="600" step="1" value="8"></label>
       <label><span class="row">Liberación <output id="releaseOut"></output></span><input type="range" id="release" min="10" max="1500" step="10" value="90"></label>
+      <label class="wide"><span class="row">Decaimiento <output id="decayOut"></output></span>
+        <input type="range" id="decay" min="0" max="100" value="0" aria-describedby="decayHint">
+        <small id="decayHint">Al 0 % la nota se sostiene. Al 100 % se desvanece como en la v1.2.</small>
+      </label>
       <label class="wide">Polifonía (1–16 voces)<input type="number" id="polyphony" min="1" max="16" value="4"></label>
       <label class="wide"><span class="row">Filtro paso bajo <output id="filterOut"></output></span><input type="range" id="filterControl" min="100" max="20000" step="100" value="20000"></label>
     </div>
@@ -409,21 +413,12 @@ nav{margin:12px 0 2px;gap:6px}
         const voice = voices.values().next().value;
         voices.delete(voice);
         const now = audioCtx.currentTime;
-        const { gain } = voice.envelope;
-        const end = Math.min(voice.end, now + 0.012);
-        if (end <= now) continue;
-        if (typeof gain.cancelAndHoldAtTime === "function") {
-          gain.cancelAndHoldAtTime(now);
-        } else {
-          const { start, peak, heldUntil, level } = voice;
-          const currentLevel = now <= peak
-            ? level * (now - start) / (peak - start)
-            : level * Math.min(1, (voice.end - now) / (voice.end - heldUntil));
-          gain.cancelScheduledValues(now);
-          gain.setValueAtTime(Math.max(0, currentLevel), now);
-        }
-        gain.linearRampToValueAtTime(0, end);
-        for (const osc of voice.oscillators) osc.stop(end);
+        // Fade independently so the attack, decay or release keeps its current slope.
+        const end = now + 0.012;
+        if (voice.end <= end) continue;
+        voice.fade.gain.setValueAtTime(1, now);
+        voice.fade.gain.linearRampToValueAtTime(0, end);
+        for (const osc of voice.oscillators) osc.stop(end + 0.001);
       }
     }
 
@@ -453,15 +448,18 @@ nav{margin:12px 0 2px;gap:6px}
       const envelope = audioCtx.createGain();
       envelope.gain.setValueAtTime(0, start);
       envelope.gain.linearRampToValueAtTime(level, peak);
-      envelope.gain.setValueAtTime(level, heldUntil);
+      const decay = Number(byId("decay").value) / 100;
+      // At full decay the final level is 1/200 of the peak, as in v1.2.
+      const sustain = level * Math.pow(0.005, decay);
+      envelope.gain.exponentialRampToValueAtTime(sustain, heldUntil);
       envelope.gain.linearRampToValueAtTime(0, end);
       const panner = audioCtx.createStereoPanner();
       panner.pan.value = panForColumn(column);
-      envelope.connect(panner).connect(filter);
+      const fade = audioCtx.createGain();
+      envelope.connect(fade).connect(panner).connect(filter);
 
       const voice = {
-        envelope, panner, column, oscillators: new Set(),
-        start, peak, heldUntil, end, level
+        fade, panner, column, oscillators: new Set(), start, end
       };
       voices.add(voice);
       for (const layer of layers) {
@@ -479,6 +477,7 @@ nav{margin:12px 0 2px;gap:6px}
           if (!voice.oscillators.size) {
             voices.delete(voice);
             envelope.disconnect();
+            fade.disconnect();
             panner.disconnect();
           }
         };
@@ -755,6 +754,7 @@ nav{margin:12px 0 2px;gap:6px}
     const showPercent = value => value + " %";
     slider("attack","attackOut",showMilliseconds);
     slider("release","releaseOut",showMilliseconds);
+    slider("decay","decayOut",showPercent);
     slider("panWidth","panOut",showPercent,null,() => {
       for (const voice of voices) {
         voice.panner.pan.setTargetAtTime(panForColumn(voice.column), audioCtx.currentTime, 0.02);
@@ -767,17 +767,17 @@ nav{margin:12px 0 2px;gap:6px}
     const presets = {
       pulse: {
         levels: { sine: 75, square: 35, triangle: 0, sawtooth: 15 },
-        attack: 5, release: 60, filterControl: 3200,
+        attack: 5, decay: 0, release: 60, filterControl: 3200,
         panWidth: 20, delayDivision: 2, delayMix: 0, delayFeedback: 20
       },
       bells: {
         levels: { sine: 80, square: 0, triangle: 40, sawtooth: 0 },
-        attack: 7, release: 600, filterControl: 7200,
+        attack: 7, decay: 0, release: 600, filterControl: 7200,
         panWidth: 55, delayDivision: 3, delayMix: 25, delayFeedback: 30
       },
       ambient: {
         levels: { sine: 50, square: 0, triangle: 75, sawtooth: 10 },
-        attack: 260, release: 1200, filterControl: 2400,
+        attack: 260, decay: 0, release: 1200, filterControl: 2400,
         panWidth: 80, delayDivision: 1, delayMix: 42, delayFeedback: 55
       }
     };
@@ -796,7 +796,7 @@ nav{margin:12px 0 2px;gap:6px}
     };
     for (const id of [
       ...waveforms, ...waveforms.map(type => type + "Level"),
-      "attack", "release", "filterControl", "panWidth", "delayDivision", "delayMix", "delayFeedback"
+      "attack", "decay", "release", "filterControl", "panWidth", "delayDivision", "delayMix", "delayFeedback"
     ]) {
       byId(id).addEventListener("input", () => { presetSelect.value = "custom"; });
     }
