@@ -90,7 +90,8 @@
     <label>Speed(ms): <input type="range" id="speedControl" min="50" max="1000" step="50" value="300"></label>
   </div>
 
-  <canvas id="grid"></canvas>
+  <div id="audioStatus" role="status"></div>
+<canvas id="grid"></canvas>
 
   <script>
     const canvas = document.getElementById("grid");
@@ -113,28 +114,57 @@
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
-    // Audio setup
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const masterGain = audioCtx.createGain();
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 20000;
-    masterGain.gain.value = 0.2;
-    const compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.value = -12;
-    compressor.knee.value = 6;
-    compressor.ratio.value = 6;
-    compressor.attack.value = 0.003;
-    compressor.release.value = 0.15;
+    function report(message) {
+      byId("audioStatus").textContent = message;
+    }
 
-    // Soft saturation bounds even transients that pass through the compressor.
-    const limiter = audioCtx.createWaveShaper();
-    limiter.curve = Float32Array.from({length: 4097}, (_, i) =>
-    0.95 * Math.tanh((i / 2048 - 1) / 0.95));
-    filter.connect(compressor).connect(masterGain).connect(limiter);
-    limiter.connect(audioCtx.destination);
+    function setupAudio() {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const masterGain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 20000;
+      masterGain.gain.value = 0.2;
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -12;
+      compressor.knee.value = 6;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.15;
 
-    let recorder, recordedChunks = [];
+      // Soft saturation bounds even transients that pass through the compressor.
+      const limiter = audioCtx.createWaveShaper();
+      limiter.curve = Float32Array.from({length: 4097}, (_, i) =>
+      0.95 * Math.tanh((i / 2048 - 1) / 0.95));
+      filter.connect(compressor).connect(masterGain).connect(limiter);
+      limiter.connect(audioCtx.destination);
+
+      return {audioCtx, masterGain, filter, limiter};
+    }
+
+    let audioCtx, masterGain, filter, limiter;
+    try {
+      ({audioCtx, masterGain, filter, limiter} = setupAudio());
+      audioCtx.onstatechange = () => {
+        if (audioCtx.state !== "running" && timer !== null) {
+          stopPlayback();
+          report("Audio interrupted. Press Start to resume.");
+        }
+      };
+    } catch {
+      report("Web Audio is unavailable in this browser.");
+      for (const id of ["startBtn", "recordBtn", "gainControl", "filterControl"]) {
+        byId(id).disabled = true;
+      }
+    }
+
+    async function enableAudio() {
+      if (audioCtx.state !== "running") await audioCtx.resume();
+      if (audioCtx.state !== "running") throw new Error("Audio suspended");
+      report("");
+    }
+
+    let playbackId = 0;
 
     // 🎼 Scales
     const scales = {
@@ -329,14 +359,25 @@
     canvas.addEventListener("touchmove",(e)=>{if(mouseDown) toggleCellEvent(e);});
 
     // Controls
-    function startPlayback() {
+    async function startPlayback() {
       if (running) return;
       running = true;
       byId("startBtn").disabled = true;
-      step();
+      const id = ++playbackId;
+      try {
+        await enableAudio();
+      } catch {
+        if (id === playbackId) {
+          stopPlayback();
+          report("Could not start audio. Check browser permissions and retry.");
+        }
+        return;
+      }
+      if (running && id === playbackId) step();
     }
 
     function stopPlayback() {
+      ++playbackId;
       running = false;
       trimVoices(0);
       clearTimeout(timer);
@@ -359,30 +400,33 @@
     };
 
     // Recording
-    const dest=audioCtx.createMediaStreamDestination();
-    limiter.connect(dest);
-    recorder=new MediaRecorder(dest.stream);
-    recorder.ondataavailable=e=>recordedChunks.push(e.data);
-    recorder.onstop=()=>{
-      const blob=new Blob(recordedChunks,{type:"audio/webm"});
-      recordedChunks=[];
-      const url=URL.createObjectURL(blob);
-      const link=document.createElement("a");
-      link.href=url;
-      link.download="life-music.webm";
-      link.click();
-    };
+    if (audioCtx) {
+      let recorder, recordedChunks = [];
+      const dest=audioCtx.createMediaStreamDestination();
+      limiter.connect(dest);
+      recorder=new MediaRecorder(dest.stream);
+      recorder.ondataavailable=e=>recordedChunks.push(e.data);
+      recorder.onstop=()=>{
+        const blob=new Blob(recordedChunks,{type:"audio/webm"});
+        recordedChunks=[];
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement("a");
+        link.href=url;
+        link.download="life-music.webm";
+        link.click();
+      };
 
-    document.getElementById("recordBtn").onclick=()=>{
-      if(recorder.state==="inactive"){
-        recorder.start();
-        document.getElementById("recordBtn").innerText="Stop Recording";
-      }else{
-        recorder.stop();
-        document.getElementById("recordBtn").innerText="Start Recording";
-      }
-    };
+      document.getElementById("recordBtn").onclick=()=>{
+        if(recorder.state==="inactive"){
+          recorder.start();
+          document.getElementById("recordBtn").innerText="Stop Recording";
+        }else{
+          recorder.stop();
+          document.getElementById("recordBtn").innerText="Start Recording";
+        }
+      };
 
+    }
     drawGrid();
   </script>
 </body>
