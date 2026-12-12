@@ -35,12 +35,79 @@
   check(generation === paused && paused === 2,"Pause");
   stopPlayback();
   check(generation === 0 && JSON.stringify(grid) === initial,"Restore");
+  const musicalState = () => JSON.stringify([
+    grid, generation, ...["bpm", "division", "root", "scaleSelect", "low", "high", "duration"]
+      .map(id => byId(id).value)
+  ]);
+  const beforePreset = musicalState();
+  for (const preset of ["pulse","bells","ambient"]) {
+    byId("preset").value = preset;
+    byId("preset").dispatchEvent(new Event("change"));
+    check(musicalState() === beforePreset && !running, "Preset changed musical settings");
+  }
+  set("attack",50);
+  check(byId("preset").value === "custom", "Edited preset");
+
+  set("pitchMapping","neighbors");
+  byId("inspectBtn").click();
+  const rect = canvas.getBoundingClientRect();
+  canvas.dispatchEvent(new PointerEvent("pointerdown", {
+    clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+  }));
+  const { x, y } = inspectedCell;
+  check(byId("cellInfo").textContent.endsWith(getNeighbors(y,x) + " vecinos"), "Inspect context");
+  canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight"}));
+  check(inspectedCell.x === x+1, "Keyboard inspection");
+  check(JSON.stringify(grid) === initial, "Inspect altered the pattern");
+  byId("inspectBtn").click();
+  set("pitchMapping","xy");
+
+  set("delayDivision",1);
+  check(delaySeconds() === 0.5, "Delay at 120 BPM");
   set("bpm",300);
   set("division",4);
+  set("delayDivision",3);
+  check(Math.abs(delaySeconds() - 1/15) < 1e-9, "Sync delay after tempo and subdivision change");
+
+  set("attack",5);
+  set("release",10);
+  set("duration",50);
+  set("panWidth",100);
+  set("delayMix",70);
+  set("delayFeedback",0);
+  resetDelay();
+  const wet = delayGraph.wet;
+  const channels = audioCtx.createChannelSplitter(2);
+  const left = audioCtx.createAnalyser(), right = audioCtx.createAnalyser();
+  wet.connect(channels);
+  channels.connect(left,0);
+  channels.connect(right,1);
+  playNote(69,0);
+  const voice = voices.values().next().value;
+  check(voice.panner.pan.value === -1 && Math.abs(voice.end - voice.start - 0.065) < 1e-9,
+    "Voice pan or envelope duration");
+  let leftPeak = 0, rightPeak = 0;
+  const frame = new Float32Array(left.fftSize);
+  for (let i=0; i<12; i++) {
+    await wait(16);
+    left.getFloatTimeDomainData(frame);
+    leftPeak = Math.max(leftPeak, ...frame.map(Math.abs));
+    right.getFloatTimeDomainData(frame);
+    rightPeak = Math.max(rightPeak, ...frame.map(Math.abs));
+  }
+  check(leftPeak > 0.005 && rightPeak < 0.001, "Wet delay audio or stereo pan");
+  wet.disconnect(channels);
+  channels.disconnect();
+  set("duration",1000);
+  set("delayFeedback",55);
+  set("delayMix",42);
   set("gainControl", 1);
   set("polyphony", 16);
   set("playbackPolicy", "alive");
-  waveforms.forEach(id => byId(id).checked = true);
+  for (const id of waveforms) {
+    byId(id).checked = true;
+    set(id + "Level", 100);
+  }
   // Stable blocks keep triggering notes at every generation.
   grid = grid.map((row,r) => row.map((_,c) => +(r%4<2 && c%4<2)));
   let calls = 0;
@@ -51,6 +118,15 @@
     startPlayback();
     stopPlayback();
     await Promise.all(Array.from({length:20}, () => startPlayback()));
+    const playingTimer = timer;
+    const playingGrid = grid;
+    byId("preset").value = "ambient";
+    byId("preset").dispatchEvent(new Event("change"));
+    check(running && timer === playingTimer && grid === playingGrid, "Preset interrupted playback");
+    for (const id of waveforms) {
+      byId(id).checked = true;
+      set(id + "Level", 100);
+    }
     check(calls === 1 && voices.size === 16, `Start race: ${calls}, ${voices.size}, ${audioCtx.state}, ${byId("audioStatus").textContent}`);
     const meter = audioCtx.createAnalyser();
     limiter.connect(meter);
