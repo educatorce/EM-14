@@ -197,24 +197,60 @@
       return `hsl(${hue},70%,50%)`;
     }
 
-    function playNote(note){
-      const waveforms=[];
-      if (document.getElementById("sine").checked) waveforms.push("sine");
-      if (document.getElementById("square").checked) waveforms.push("square");
-      if (document.getElementById("triangle").checked) waveforms.push("triangle");
-      if (document.getElementById("sawtooth").checked) waveforms.push("sawtooth");
+    const voices = new Set();
+    const waveforms = ["sine", "square", "triangle", "sawtooth"];
 
-      waveforms.forEach((type)=>{
-        const osc=audioCtx.createOscillator();
-        const g=audioCtx.createGain();
-        osc.type=type;
-        osc.frequency.value=midiToFreq(note);
-        g.gain.setValueAtTime(0.2,audioCtx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+1);
-        osc.connect(g).connect(masterGain);
-        osc.start();
-        osc.stop(audioCtx.currentTime+1);
-      });
+    function voiceLimit() {
+      return Math.min(16, Math.max(1, parseInt(byId("polyphony").value, 10) || 1));
+    }
+
+    function trimVoices(limit) {
+      while (voices.size > limit) {
+        const oldest = voices.values().next().value;
+        voices.delete(oldest);
+        const now = audioCtx.currentTime;
+        const gain = oldest.envelope.gain;
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+        gain.linearRampToValueAtTime(0, now + 0.012);
+        for (const osc of oldest.oscillators) osc.stop(now + 0.013);
+      }
+    }
+
+    byId("polyphony").oninput = () => trimVoices(voiceLimit());
+    byId("polyphony").onchange = e => e.target.value = voiceLimit();
+
+    function playNote(note) {
+      const layers = waveforms.filter(type => byId(type).checked);
+      if (!layers.length) return;
+      trimVoices(voiceLimit() - 1);
+      const now = audioCtx.currentTime;
+      const envelope = audioCtx.createGain();
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(0.2, now + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+      envelope.gain.linearRampToValueAtTime(0, now + 1);
+      envelope.connect(masterGain);
+      const voice = {envelope, oscillators: new Set()};
+      voices.add(voice);
+      for (const type of layers) {
+        const osc = audioCtx.createOscillator();
+        voice.oscillators.add(osc);
+        osc.type = type;
+        osc.frequency.value = midiToFreq(note);
+        osc.connect(envelope);
+        osc.onended = () => {
+          osc.disconnect();
+          voice.oscillators.delete(osc);
+          if (!voice.oscillators.size) {
+            voices.delete(voice);
+            envelope.disconnect();
+          }
+        };
+        osc.start(now);
+        osc.stop(now + 1);
+      }
     }
 
     function step() {
@@ -232,7 +268,7 @@
         notesToPlay.push(getNote(r,c));
       }
 
-      const polyphony = parseInt(document.getElementById("polyphony").value) || 4;
+      const polyphony = voiceLimit();
       if (notesToPlay.length > polyphony) {
         notesToPlay = notesToPlay.sort(() => Math.random() - 0.5).slice(0, polyphony);
       }
@@ -290,6 +326,7 @@
 
     function stopPlayback() {
       running = false;
+      trimVoices(0);
       clearTimeout(timer);
       timer = null;
       byId("startBtn").disabled = false;
