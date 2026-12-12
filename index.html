@@ -90,7 +90,8 @@
     <label>Speed(ms): <input type="range" id="speedControl" min="50" max="1000" step="50" value="300"></label>
   </div>
 
-  <canvas id="grid"></canvas>
+  <div id="audioStatus" role="status"></div>
+<canvas id="grid"></canvas>
 
   <script>
     const canvas = document.getElementById("grid");
@@ -98,7 +99,9 @@
     const rows = 30, cols = 30;
     let cellSize;
     let grid = Array.from({length: rows}, () => Array(cols).fill(0));
+    const byId = id => document.getElementById(id);
     let running = false;
+    let timer = null;
     let stepInterval = 300;
 
     function resizeCanvas(){
@@ -111,18 +114,59 @@
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
-    // Audio setup
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const masterGain = audioCtx.createGain();
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 20000;
-    masterGain.gain.value = 0.2;
-    masterGain.connect(filter).connect(audioCtx.destination);
+    function report(message) {
+      byId("audioStatus").textContent = message;
+    }
 
-    let recorder, recordedChunks = [];
+    function setupAudio() {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const masterGain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 20000;
+      masterGain.gain.value = 0.2;
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -12;
+      compressor.knee.value = 6;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.15;
 
-    // 🎼 Scales 
+      // Soft saturation bounds even transients that pass through the compressor.
+      const limiter = audioCtx.createWaveShaper();
+      limiter.curve = Float32Array.from({length: 4097}, (_, i) =>
+      0.95 * Math.tanh((i / 2048 - 1) / 0.95));
+      filter.connect(compressor).connect(masterGain).connect(limiter);
+      limiter.connect(audioCtx.destination);
+
+      return {audioCtx, masterGain, filter, limiter};
+    }
+
+    let audioCtx, masterGain, filter, limiter;
+    try {
+      ({audioCtx, masterGain, filter, limiter} = setupAudio());
+      audioCtx.onstatechange = () => {
+        if (audioCtx.state !== "running" && timer !== null) {
+          stopPlayback();
+          report("Audio interrupted. Press Start to resume.");
+        }
+      };
+    } catch {
+      report("Web Audio is unavailable in this browser.");
+      for (const id of ["startBtn", "recordBtn", "gainControl", "filterControl"]) {
+        byId(id).disabled = true;
+      }
+    }
+
+    async function enableAudio() {
+      if (audioCtx.state !== "running") await audioCtx.resume();
+      if (audioCtx.state !== "running") throw new Error("Audio suspended");
+      report("");
+    }
+
+    let playbackId = 0;
+
+    // 🎼 Scales
     const scales = {
       "Major": [0,2,4,5,7,9,11],
       "Minor": [0,2,3,5,7,8,10],
@@ -149,12 +193,12 @@
 
     function nextGen() {
       return grid.map((row,r)=>
-        row.map((cell,c)=>{
-          const n=getNeighbors(r,c);
-          if (cell && (n===2||n===3)) return 1;
-          if (!cell && n===3) return 1;
-          return 0;
-        })
+      row.map((cell,c)=>{
+        const n=getNeighbors(r,c);
+        if (cell && (n===2||n===3)) return 1;
+        if (!cell && n===3) return 1;
+        return 0;
+      })
       );
     }
 
@@ -195,24 +239,60 @@
       return `hsl(${hue},70%,50%)`;
     }
 
-    function playNote(note){
-      const waveforms=[];
-      if (document.getElementById("sine").checked) waveforms.push("sine");
-      if (document.getElementById("square").checked) waveforms.push("square");
-      if (document.getElementById("triangle").checked) waveforms.push("triangle");
-      if (document.getElementById("sawtooth").checked) waveforms.push("sawtooth");
+    const voices = new Set();
+    const waveforms = ["sine", "square", "triangle", "sawtooth"];
 
-      waveforms.forEach((type)=>{
-        const osc=audioCtx.createOscillator();
-        const g=audioCtx.createGain();
-        osc.type=type;
-        osc.frequency.value=midiToFreq(note);
-        g.gain.setValueAtTime(0.2,audioCtx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+1);
-        osc.connect(g).connect(masterGain);
-        osc.start();
-        osc.stop(audioCtx.currentTime+1);
-      });
+    function voiceLimit() {
+      return Math.min(16, Math.max(1, parseInt(byId("polyphony").value, 10) || 1));
+    }
+
+    function trimVoices(limit) {
+      while (voices.size > limit) {
+        const oldest = voices.values().next().value;
+        voices.delete(oldest);
+        const now = audioCtx.currentTime;
+        const gain = oldest.envelope.gain;
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+        gain.linearRampToValueAtTime(0, now + 0.012);
+        for (const osc of oldest.oscillators) osc.stop(now + 0.013);
+      }
+    }
+
+    byId("polyphony").oninput = () => trimVoices(voiceLimit());
+    byId("polyphony").onchange = e => e.target.value = voiceLimit();
+
+    function playNote(note) {
+      const layers = waveforms.filter(type => byId(type).checked);
+      if (!layers.length) return;
+      trimVoices(voiceLimit() - 1);
+      const now = audioCtx.currentTime;
+      const envelope = audioCtx.createGain();
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(0.2 / Math.sqrt(layers.length), now + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+      envelope.gain.linearRampToValueAtTime(0, now + 1);
+      envelope.connect(filter);
+      const voice = {envelope, oscillators: new Set()};
+      voices.add(voice);
+      for (const type of layers) {
+        const osc = audioCtx.createOscillator();
+        voice.oscillators.add(osc);
+        osc.type = type;
+        osc.frequency.value = midiToFreq(note);
+        osc.connect(envelope);
+        osc.onended = () => {
+          osc.disconnect();
+          voice.oscillators.delete(osc);
+          if (!voice.oscillators.size) {
+            voices.delete(voice);
+            envelope.disconnect();
+          }
+        };
+        osc.start(now);
+        osc.stop(now + 1);
+      }
     }
 
     function step() {
@@ -223,14 +303,14 @@
 
       for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
         if (playback==="birth" && newGrid[r][c]&&!grid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
         else if (playback==="death" && !newGrid[r][c]&&grid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
         else if (playback==="alive" && newGrid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
       }
 
-      const polyphony = parseInt(document.getElementById("polyphony").value) || 4;
+      const polyphony = voiceLimit();
       if (notesToPlay.length > polyphony) {
         notesToPlay = notesToPlay.sort(() => Math.random() - 0.5).slice(0, polyphony);
       }
@@ -239,7 +319,7 @@
 
       grid=newGrid;
       drawGrid();
-      setTimeout(step, stepInterval);
+      timer = setTimeout(step, stepInterval);
     }
 
     // Interaction (mouse + touch)
@@ -279,42 +359,128 @@
     canvas.addEventListener("touchmove",(e)=>{if(mouseDown) toggleCellEvent(e);});
 
     // Controls
-    document.getElementById("startBtn").onclick=()=>{running=true;step();};
-    document.getElementById("stopBtn").onclick=()=>running=false;
+    async function startPlayback() {
+      if (running) return;
+      running = true;
+      byId("startBtn").disabled = true;
+      const id = ++playbackId;
+      try {
+        await enableAudio();
+      } catch {
+        if (id === playbackId) {
+          stopPlayback();
+          report("Could not start audio. Check browser permissions and retry.");
+        }
+        return;
+      }
+      if (running && id === playbackId) step();
+    }
+
+    function stopPlayback() {
+      ++playbackId;
+      running = false;
+      trimVoices(0);
+      clearTimeout(timer);
+      timer = null;
+      byId("startBtn").disabled = false;
+    }
+
+    byId("startBtn").onclick = startPlayback;
+    byId("stopBtn").onclick = stopPlayback;
     document.getElementById("clearBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>0));drawGrid();};
     document.getElementById("randomBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>Math.random()>.7?1:0));drawGrid();};
-    document.getElementById("gainControl").oninput=e=>masterGain.gain.value=e.target.value;
-    document.getElementById("filterControl").oninput=e=>filter.frequency.value=e.target.value;
-    document.getElementById("speedControl").oninput=e=>stepInterval=parseInt(e.target.value);
-
-    // Recording
-    const dest=audioCtx.createMediaStreamDestination();
-    filter.connect(dest);
-    recorder=new MediaRecorder(dest.stream);
-    recorder.ondataavailable=e=>recordedChunks.push(e.data);
-    recorder.onstop=()=>{
-      const blob=new Blob(recordedChunks,{type:"audio/webm"});
-      recordedChunks=[];
-      const url=URL.createObjectURL(blob);
-      const link=document.createElement("a");
-      link.href=url;
-      link.download="life-music.webm";
-      link.click();
-    };
-
-    document.getElementById("recordBtn").onclick=()=>{
-      if(recorder.state==="inactive"){
-        recorder.start();
-        document.getElementById("recordBtn").innerText="Stop Recording";
-      }else{
-        recorder.stop();
-        document.getElementById("recordBtn").innerText="Start Recording";
+    document.getElementById("gainControl").oninput=e=>masterGain.gain.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
+    document.getElementById("filterControl").oninput=e=>filter.frequency.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
+    document.getElementById("speedControl").oninput=e => {
+      stepInterval = Number(e.target.value);
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = setTimeout(step, stepInterval);
       }
     };
+
+    // Recording is optional. Encoder failure must not block playback.
+    const recordButton = byId("recordBtn");
+    const downloadButton = byId("downloadBtn");
+    let recorder, recordingUrl, recordingName;
+
+    function setupRecorder() {
+      const formats = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
+      const mimeType = formats.find(type => MediaRecorder.isTypeSupported?.(type));
+      const dest = audioCtx.createMediaStreamDestination();
+      recorder = new MediaRecorder(dest.stream, mimeType ? {mimeType} : {});
+      limiter.connect(dest);
+      let chunks = [];
+      let failed = false;
+
+      function resetButtons() {
+        recordButton.disabled = false;
+        recordButton.textContent = "Start Recording";
+        downloadButton.disabled = !recordingUrl;
+      }
+
+      recorder.ondataavailable = event => {
+        if (event.data.size) chunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        failed = true;
+        report("Recording failed. Please retry.");
+      };
+      recorder.onstop = () => {
+        const type = chunks[0]?.type || recorder.mimeType || "";
+        const extensions = {"audio/webm":"webm", "audio/ogg":"ogg", "audio/mp4":"m4a", "video/mp4":"mp4", "video/webm":"webm", "audio/wav":"wav"};
+        const ext = extensions[type.split(";")[0].toLowerCase()];
+        if (!failed && chunks.length && ext) {
+          const url = URL.createObjectURL(new Blob(chunks, {type}));
+          if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+          recordingUrl = url;
+          recordingName = "life-music-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + ext;
+          report("Recording ready to download.");
+        } else if (!failed) {
+          report("No usable audio was recorded. Try a longer recording.");
+        }
+        chunks = [];
+        resetButtons();
+      };
+
+      recordButton.onclick = async () => {
+        recordButton.disabled = true;
+        downloadButton.disabled = true;
+        try {
+          if (recorder.state !== "inactive") {
+            recordButton.textContent = "Processing…";
+            recorder.stop();
+            return;
+          }
+          await enableAudio();
+          failed = false;
+          recorder.start();
+          recordButton.textContent = "Stop Recording";
+          recordButton.disabled = false;
+        } catch {
+          resetButtons();
+          report("Recording unavailable. Check audio settings and retry.");
+        }
+      };
+
+      downloadButton.onclick = () => {
+        const link = document.createElement("a");
+        link.href = recordingUrl;
+        link.download = recordingName;
+        link.click();
+      };
+    }
+
+    if (audioCtx) {
+      try {
+        setupRecorder();
+      } catch {
+        recordButton.disabled = true;
+        report("Recording unavailable in this browser. Playback is still available.");
+      }
+    }
 
     drawGrid();
   </script>
 </body>
-
 </html>
-
