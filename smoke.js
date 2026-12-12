@@ -6,6 +6,39 @@
     byId(id).value = value;
     byId(id).dispatchEvent(new Event("input"));
   };
+  // Replacing a sustained chord used to cause an abrupt jump at 300 ms.
+  // Route only the synchronous note creation to the offline audio graph.
+  async function checkVoiceReplacement() {
+    const offline = new OfflineAudioContext(2, 48000, 48000);
+    function chord() {
+      const liveContext = audioCtx;
+      const liveFilter = filter;
+      try {
+        audioCtx = offline;
+        filter = offline.destination;
+        for (const note of [60,64,67,72]) playNote(note, 12);
+      } finally {
+        audioCtx = liveContext;
+        filter = liveFilter;
+      }
+    }
+    chord();
+    const pauses = [0.3, 0.6, 0.9].map(time => offline.suspend(time));
+    const rendering = offline.startRendering();
+    for (const pause of pauses) {
+      await pause;
+      chord();
+      await offline.resume();
+    }
+    const samples = (await rendering).getChannelData(0);
+    let jump = 0;
+    for (let i=1; i<samples.length; i++) {
+      jump = Math.max(jump, Math.abs(samples[i] - samples[i-1]));
+    }
+    check(jump > 0.001 && jump < 0.05, "Chord discontinuity: " + jump);
+    voices.clear();
+  }
+  await checkVoiceReplacement();
   set("bpm",120);
   for (const div of [1,2,3,4]) {
     set("division",div);
