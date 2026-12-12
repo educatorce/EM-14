@@ -1,99 +1,122 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Generador de sonidos Aleatorios</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #111;
-      color: #eee;
-      text-align: center;
-      margin: 0;
-      padding: 0;
-    }
-    canvas {
-      border: 1px solid white;
-      display: block;
-      margin: 10px auto;
-      touch-action: none; /* prevent scrolling when drawing on touch */
-    }
-    .controls {
-      margin: 10px;
-      max-width: 100%;
-      overflow-x: auto;
-    }
-    select, button, input {
-      margin: 5px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Sound · Secuenciador generativo</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#c1adff;--line:#32323e;--muted:#aaaaba}
+body{margin:0;background:#101015;color:#f5f4fc;font:15px system-ui,sans-serif}
+main{max-width:1090px;margin:auto;padding:0 24px 30px}
+header,nav,.row,.brand,button,.actions,.tabs{display:flex;align-items:center;gap:10px}
+header,.row{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--line);margin-bottom:24px}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:700}
+.brand svg{width:36px;height:34px;color:var(--accent)}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button,select,input{font:inherit;accent-color:var(--accent);cursor:pointer}
+button,select,input[type=number]{border:1px solid #393943;color:inherit;background:#23232d;border-radius:9px;padding:0 12px;min-height:42px;min-width:0}
+button{justify-content:center;font-size:14px;font-weight:550}
+button:hover:enabled,select:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid #83ebdc;outline-offset:3px}
+#recordBtn:before{content:"";background:#ff7588;border-radius:50%;width:10px;height:10px}
+#recordBtn.active{background:#572735}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,39%);gap:32px}
+section,aside{min-width:0}
+section{width:min(100%,max(420px,calc(100dvh - 245px)));justify-self:center}
+canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;background:#16161f;border-radius:10px;outline:1px solid var(--line)}
+.stats{color:var(--muted);font:13px ui-monospace,monospace;padding:0 0 13px}
+.stats span:first-child{color:#8be4d5}
+nav{margin:16px 0 10px}
+nav button{flex:1}
+#startBtn{background:var(--accent);color:#211732;flex:1.6}
+.actions button{background:none;border:none;color:#ceccdb;min-height:38px}
+.actions{justify-content:center}
+aside{background:#191920;border:1px solid var(--line);border-radius:16px;padding:20px;align-self:start}
+.tabs{padding:4px;background:#101015;border-radius:11px;margin-bottom:20px;gap:4px}
+.tabs button{flex:1;border:0;color:var(--muted);background:transparent;min-height:36px}
+.tabs [aria-pressed=true]{background:#32303f;color:#e1d8ff}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+label,legend{font-size:14px;color:#c7c7d5;min-width:0}
+select,input{display:block;width:100%;margin:7px 0 0;color:#faf9ff}
+input[type=range]{height:26px;margin:6px 0}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+.wide{grid-column:1/-1}
+small{display:block;color:var(--muted);font-size:13px;line-height:1.5}
+footer{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.wave{display:flex;gap:9px;align-items:center;min-height:38px}
+.wave input{width:18px;height:18px;margin:0}
+#audioStatus:not(:empty){margin:12px 0;color:#91ebd7}
+@media(max-width:790px){
+main{padding:0 14px 24px;max-width:560px}
+.workspace{grid-template-columns:100%;gap:14px}
+header{padding:14px 0;margin-bottom:16px}
+.brand{font-size:19px;gap:6px}
+.brand svg{width:28px}
+header button,nav button{padding:0 9px;gap:5px}
+#downloadBtn span{display:none}
+aside{padding:16px}
+nav{margin:12px 0 2px;gap:6px}
+}
+@media(max-width:375px){nav svg{display:none}header,.row{gap:4px}}
+</style>
 </head>
 <body>
-  <h1> Generador de sonidos Aleatorios</h1>
-  <div class="controls">
-    <button id="startBtn">Start</button>
-    <button id="stopBtn">Stop</button>
-    <button id="randomBtn">Randomize Grid</button>
-    <button id="clearBtn">Clear Grid</button>
-    <button id="recordBtn">Start Recording</button>
-    <button id="downloadBtn" disabled>Download Recording</button>
-
-    <br>
-
-    <label>Scale:
-      <select id="scaleSelect">
-        <option>Major</option>
-        <option>Minor</option>
-        <option>Dorian</option>
-        <option>Phrygian</option>
-        <option>Lydian</option>
-        <option>Mixolydian</option>
-        <option>Locrian</option>
-        <option>Harmonic Minor</option>
-        <option>Pentatonic Major</option>
-        <option>Pentatonic Minor</option>
-      </select>
-    </label>
-
-    <label>Pitch Mapping:
-      <select id="pitchMapping">
-        <option value="xy">XY Position</option>
-        <option value="neighbors">Neighbor Count</option>
-        <option value="direction">Direction Based</option>
-        <option value="recursive">Recursive</option>
-        <option value="guitar">Guitar Fretboard</option>
-      </select>
-    </label>
-
-    <label>Playback:
-      <select id="playbackPolicy">
-        <option value="birth">On Birth</option>
-        <option value="death">On Death</option>
-        <option value="alive">While Alive</option>
-      </select>
-    </label>
-
-    <br>
-
-    <label>Synth Layers:
-      <input type="checkbox" id="sine" checked>Sine
-      <input type="checkbox" id="square">Square
-      <input type="checkbox" id="triangle">Triangle
-      <input type="checkbox" id="sawtooth">Sawtooth
-    </label>
-
-    <br>
-
-    <label>Gain: <input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label>
-    <label>Filter: <input type="range" id="filterControl" min="100" max="20000" step="100" value="20000"></label>
-    <label>Polyphony: <input type="number" id="polyphony" min="1" max="16" value="4"></label>
-    <label>Speed(ms): <input type="range" id="speedControl" min="50" max="1000" step="50" value="300"></label>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" style="stroke-width:3.2"><path d="M3 13v6m6-12v18m7-22v26m7-20v14m6-10v6"/></svg>Life Sound</div>
+  <div class="row">
+    <button id="recordBtn">Grabar</button>
+    <button id="downloadBtn" aria-label="Descargar grabación" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Descargar</span></button>
   </div>
-
-  <div id="audioStatus" role="status"></div>
-<canvas id="grid"></canvas>
-
-  <script>
+</header>
+<div id="audioStatus" role="status"></div>
+<div class="workspace">
+<section aria-label="Secuenciador">
+  <div class="row stats"><span id="state">En espera</span><span id="generation"></span></div>
+  <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar."></canvas>
+  <nav aria-label="Reproducción">
+    <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
+    <button id="stepBtn"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg>Paso</button>
+    <button id="stopBtn" title="Volver al patrón inicial"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>Detener</button>
+  </nav>
+  <div class="actions">
+    <button id="randomBtn"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c6 0 6-12 12-12h3m-3-3 3 3-3 3"/></svg>Aleatorio</button>
+    <button id="clearBtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Limpiar</button>
+  </div>
+</section>
+<aside>
+  <div class="tabs"><button id="musicTab" aria-pressed="true">Música</button><button id="soundTab" aria-pressed="false">Sintetizador</button></div>
+  <div id="music">
+    <div class="fields">
+      <label>Nota raíz<select id="root"><option value="0">Do</option><option value="1">Do♯</option><option value="2">Re</option><option value="3">Re♯</option><option value="4">Mi</option><option value="5">Fa</option><option value="6">Fa♯</option><option value="7">Sol</option><option value="8">Sol♯</option><option value="9">La</option><option value="10">La♯</option><option value="11">Si</option></select></label>
+      <label>Escala<select id="scaleSelect"><option value="Major">Mayor</option><option value="Minor">Menor</option><option value="Dorian">Dórica</option><option value="Phrygian">Frigia</option><option value="Lydian">Lidia</option><option value="Mixolydian">Mixolidia</option><option value="Locrian">Locria</option><option value="Harmonic Minor">Menor armónica</option><option value="Pentatonic Major">Pentatónica mayor</option><option value="Pentatonic Minor">Pentatónica menor</option></select></label>
+      <label>Tempo (BPM)<input type="number" id="bpm" min="30" max="300" value="100"></label>
+      <label>Subdivisión<select id="division"><option value="1">Negra</option><option value="2" selected>Corchea</option><option value="3">Tresillo</option><option value="4">Semicorchea</option></select></label>
+      <label>Octava mínima<select id="low"></select></label>
+      <label>Octava máxima<select id="high"></select></label>
+      <label>Asignar notas<select id="pitchMapping"><option value="xy">Posición XY</option><option value="neighbors">Vecinos</option><option value="direction">Dirección</option><option value="recursive">Recursiva</option><option value="guitar">Guitarra</option></select></label>
+      <label>Sonar<select id="playbackPolicy"><option value="birth">Al nacer</option><option value="death">Al morir</option><option value="alive">Mientras vive</option></select></label>
+      <label class="wide"><span class="row">Duración de nota <output id="lengthOut"></output></span><input type="range" id="duration" min="50" max="3000" step="50" value="1000"></label>
+    </div>
+    <small id="mappingHint"></small>
+  </div>
+  <div id="sound" hidden>
+    <div class="fields">
+      <span class="wide">Formas de onda</span>
+      <label class="wave"><input type="checkbox" id="sine" checked>Senoidal</label><label class="wave"><input type="checkbox" id="square" >Cuadrada</label><label class="wave"><input type="checkbox" id="triangle" >Triangular</label><label class="wave"><input type="checkbox" id="sawtooth" >Sierra</label>
+      <label class="wide">Polifonía (1–16 voces)<input type="number" id="polyphony" min="1" max="16" value="4"></label>
+      <label class="wide"><span class="row">Filtro paso bajo <output id="filterOut"></output></span><input type="range" id="filterControl" min="100" max="20000" step="100" value="20000"></label>
+      <small class="wide">Combiná las ondas para cambiar el timbre. Si desactivás todas, la simulación sigue en silencio.</small>
+    </div>
+  </div>
+  <footer><label><span class="row">Volumen <output id="gainOut"></output></span><input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label></footer>
+</aside>
+</div>
+</main>
+<script>
     const canvas = document.getElementById("grid");
     const ctx = canvas.getContext("2d");
     const rows = 30, cols = 30;
@@ -102,17 +125,18 @@
     const byId = id => document.getElementById(id);
     let running = false;
     let timer = null;
-    let stepInterval = 300;
+    let generation = 0, snapshot = null, deadline = 0;
+    for (const id of ["low","high"]) {
+      for (let i=1; i<=7; i++) byId(id).add(new Option(i, i));
+      byId(id).value = id === "low" ? 3 : 5;
+    }
 
-    function resizeCanvas(){
-      const size = Math.min(window.innerWidth-20, window.innerHeight-200);
-      canvas.width = size;
-      canvas.height = size;
-      cellSize = canvas.width / cols;
+    function resizeCanvas() {
+      const size = Math.max(300, Math.round(canvas.clientWidth * devicePixelRatio / cols) * cols);
+      canvas.width = canvas.height = size;
+      cellSize = size / cols;
       drawGrid();
     }
-    window.addEventListener("resize", resizeCanvas);
-    resizeCanvas();
 
     function report(message) {
       byId("audioStatus").textContent = message;
@@ -147,13 +171,13 @@
       ({audioCtx, masterGain, filter, limiter} = setupAudio());
       audioCtx.onstatechange = () => {
         if (audioCtx.state !== "running" && timer !== null) {
-          stopPlayback();
-          report("Audio interrupted. Press Start to resume.");
+          pausePlayback();
+          report("Audio interrumpido. Pulsá Reanudar.");
         }
       };
     } catch {
-      report("Web Audio is unavailable in this browser.");
-      for (const id of ["startBtn", "recordBtn", "gainControl", "filterControl"]) {
+      report("Este navegador no admite audio web.");
+      for (const id of ["startBtn", "stepBtn", "recordBtn", "gainControl", "filterControl"]) {
         byId(id).disabled = true;
       }
     }
@@ -203,40 +227,69 @@
     }
 
     function drawGrid() {
+      byId("generation").textContent = "Generación " + generation;
       ctx.clearRect(0,0,canvas.width,canvas.height);
+      const gap = Math.max(1, Math.round(cellSize * 0.08));
       for (let r=0;r<rows;r++) {
         for (let c=0;c<cols;c++) {
-          if (grid[r][c]) {
-            ctx.fillStyle = pitchToColor(getNote(r,c));
-            ctx.fillRect(c*cellSize,r*cellSize,cellSize,cellSize);
-          } else {
-            ctx.strokeStyle="#222";
-            ctx.strokeRect(c*cellSize,r*cellSize,cellSize,cellSize);
-          }
+          ctx.fillStyle = grid[r][c] ? pitchToColor(getNote(r,c)) : "#22222e";
+          ctx.fillRect(c*cellSize+gap,r*cellSize+gap,cellSize-gap*2,cellSize-gap*2);
         }
       }
     }
 
-    // Pitch mapping
-    function getNote(r,c) {
-      const scale = scales[document.getElementById("scaleSelect").value];
-      const mapping = document.getElementById("pitchMapping").value;
-      let degree=0;
-      if (mapping==="xy") degree=(r+c)%scale.length;
-      else if (mapping==="neighbors") degree=getNeighbors(r,c)%scale.length;
-      else if (mapping==="direction") degree=((r*cols+c)%scale.length);
-      else if (mapping==="recursive") degree=(r*c)%scale.length;
-      else if (mapping==="guitar") degree=((r%6)+(c%scale.length))%scale.length;
+    // Local direction points toward the centre of neighboring live cells.
+    function direction(r,c) {
+      let x=0, y=0;
+      for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+        if (grid[(r+i+rows)%rows][(c+j+cols)%cols]) {
+          x += j;
+          y -= i;
+        }
+      }
+      return (Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
+    }
 
-      let base=60; // MIDI middle C
-      return base+scale[degree]+12*Math.floor(r/5);
+    function recursiveDegree(r,c,size=32) {
+      if (size === 1) return 0;
+      const half = size/2;
+      const quadrant = 2*Math.floor(r/half) + Math.floor(c/half);
+      return quadrant + recursiveDegree(r%half,c%half,half);
+    }
+
+    function getNote(r,c) {
+      const root = Number(byId("root").value);
+      const scale = scales[byId("scaleSelect").value];
+      const low = Number(byId("low").value);
+      const high = Number(byId("high").value);
+      const octave = high - Math.floor(r*(high-low+1)/rows);
+      let degree = c;
+      switch (byId("pitchMapping").value) {
+        case "neighbors": degree = getNeighbors(r,c); break;
+        case "direction": degree = direction(r,c); break;
+        case "recursive": degree = recursiveDegree(r,c); break;
+        case "guitar": {
+          // Standard E4 B3 G3 D3 A2 E2, snapped to the closest allowed pitch.
+          const target = [64,59,55,50,45,40][Math.floor(r*6/rows)] + c;
+          for (let d=0;d<=6;d++) {
+            for (const note of [target-d,target+d]) {
+              if (scale.includes((note-root+12)%12)) {
+                const oct = Math.min(high,Math.max(low,Math.floor(note/12)-1));
+                return (oct+1)*12 + note%12;
+              }
+            }
+          }
+          break;
+        }
+      }
+      return (octave+1)*12 + (root+scale[degree%scale.length])%12;
     }
 
     function midiToFreq(note){return 440*Math.pow(2,(note-69)/12);}
 
     function pitchToColor(note){
-      const hue=(note%12)*30;
-      return `hsl(${hue},70%,50%)`;
+      const hue=163+(note%12)*12;
+      return `hsl(${hue},78%,72%)`;
     }
 
     const voices = new Set();
@@ -268,11 +321,12 @@
       if (!layers.length) return;
       trimVoices(voiceLimit() - 1);
       const now = audioCtx.currentTime;
+      const duration = Number(byId("duration").value)/1000;
       const envelope = audioCtx.createGain();
       envelope.gain.setValueAtTime(0, now);
       envelope.gain.linearRampToValueAtTime(0.2 / Math.sqrt(layers.length), now + 0.008);
-      envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
-      envelope.gain.linearRampToValueAtTime(0, now + 1);
+      envelope.gain.exponentialRampToValueAtTime(0.001, now + duration*0.98);
+      envelope.gain.linearRampToValueAtTime(0, now + duration);
       envelope.connect(filter);
       const voice = {envelope, oscillators: new Set()};
       voices.add(voice);
@@ -291,12 +345,11 @@
           }
         };
         osc.start(now);
-        osc.stop(now + 1);
+        osc.stop(now + duration);
       }
     }
 
-    function step() {
-      if (!running) return;
+    function advance() {
       let newGrid=nextGen();
       const playback=document.getElementById("playbackPolicy").value;
       let notesToPlay = [];
@@ -310,94 +363,178 @@
         notesToPlay.push(getNote(r,c));
       }
 
-      const polyphony = voiceLimit();
-      if (notesToPlay.length > polyphony) {
-        notesToPlay = notesToPlay.sort(() => Math.random() - 0.5).slice(0, polyphony);
+      const count = Math.min(voiceLimit(), notesToPlay.length);
+      for (let i=0;i<count;i++) {
+        const index = Math.floor(Math.random()*notesToPlay.length);
+        playNote(notesToPlay[index]);
+        notesToPlay[index] = notesToPlay[notesToPlay.length-1];
+        notesToPlay.pop();
       }
-
-      notesToPlay.forEach(note => playNote(note));
-
-      grid=newGrid;
+      grid = newGrid;
+      generation++;
       drawGrid();
-      timer = setTimeout(step, stepInterval);
     }
 
-    // Interaction (mouse + touch)
-    let mouseDown=false;
-
-    function getCellFromEvent(e){
-      const rect=canvas.getBoundingClientRect();
-      let clientX, clientY;
-      if (e.touches && e.touches[0]) {
-        clientX = e.touches[0].clientX;
-        clientY = e.touches[0].clientY;
-      } else {
-        clientX = e.clientX;
-        clientY = e.clientY;
-      }
-      const x=Math.floor((clientX-rect.left)/cellSize);
-      const y=Math.floor((clientY-rect.top)/cellSize);
-      return {x,y};
+    function intervalMs() {
+      return 60000 / Math.min(300,Math.max(30,Number(byId("bpm").value)||100)) / Number(byId("division").value);
     }
 
-    function toggleCellEvent(e){
-      e.preventDefault();
-      const {x,y} = getCellFromEvent(e);
-      if (x>=0 && x<cols && y>=0 && y<rows) {
-        grid[y][x]=1-grid[y][x];
-        drawGrid();
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(tick, Math.max(0,deadline-performance.now()));
+    }
+
+    function tick() {
+      if (!running) return;
+      advance();
+      deadline += intervalMs();
+      if (deadline <= performance.now()) deadline = performance.now()+intervalMs();
+      schedule();
+    }
+
+    function tempoChanged() {
+      if (timer !== null) {
+        deadline = performance.now()+intervalMs();
+        schedule();
       }
     }
+    byId("division").onchange = tempoChanged;
+    byId("bpm").oninput = tempoChanged;
+    byId("bpm").onchange = e => {
+      e.target.value = Math.round(Math.min(300, Math.max(30, Number(e.target.value)||100)));
+      tempoChanged();
+    };
 
-    canvas.addEventListener("mousedown",(e)=>{mouseDown=true;toggleCellEvent(e);});
-    canvas.addEventListener("mouseup",()=>mouseDown=false);
-    canvas.addEventListener("mousemove",(e)=>{if(mouseDown) toggleCellEvent(e);});
+    function transport() {
+      byId("playText").textContent = running ? "Pausar" : snapshot ? "Reanudar" : "Iniciar";
+      byId("state").textContent = running ? "En marcha" : snapshot ? "En pausa" : "En espera";
+      byId("playIcon").setAttribute("d",running ? "M6 4h3v16H6zM15 4h3v16h-3z" : "M6 4v16l14-8z");
+      byId("stepBtn").disabled = running || !audioCtx;
+    }
 
-    // Touch support
-    canvas.addEventListener("touchstart",(e)=>{mouseDown=true;toggleCellEvent(e);});
-    canvas.addEventListener("touchend",()=>mouseDown=false);
-    canvas.addEventListener("touchmove",(e)=>{if(mouseDown) toggleCellEvent(e);});
-
-    // Controls
-    async function startPlayback() {
+    async function startPlayback(single=false) {
       if (running) return;
-      running = true;
-      byId("startBtn").disabled = true;
       const id = ++playbackId;
+      running = true;
+      transport();
       try {
         await enableAudio();
       } catch {
         if (id === playbackId) {
-          stopPlayback();
-          report("Could not start audio. Check browser permissions and retry.");
+          pausePlayback();
+          report("No se pudo iniciar el audio. Revisá los permisos del navegador.");
         }
         return;
       }
-      if (running && id === playbackId) step();
+      if (id !== playbackId) return;
+      snapshot ??= grid.map(row => row.slice());
+      if (single === true) {
+        advance();
+        running = false;
+        transport();
+      } else {
+        deadline = performance.now();
+        tick();
+      }
     }
 
-    function stopPlayback() {
+    function pausePlayback() {
       ++playbackId;
       running = false;
       trimVoices(0);
       clearTimeout(timer);
       timer = null;
-      byId("startBtn").disabled = false;
+      transport();
     }
 
-    byId("startBtn").onclick = startPlayback;
+    function stopPlayback() {
+      pausePlayback();
+      if (snapshot) grid = snapshot;
+      snapshot = null;
+      generation = 0;
+      transport();
+      drawGrid();
+    }
+
+    byId("startBtn").onclick = () => running ? pausePlayback() : startPlayback();
+    byId("stepBtn").onclick = () => startPlayback(true);
     byId("stopBtn").onclick = stopPlayback;
-    document.getElementById("clearBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>0));drawGrid();};
-    document.getElementById("randomBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>Math.random()>.7?1:0));drawGrid();};
-    document.getElementById("gainControl").oninput=e=>masterGain.gain.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
-    document.getElementById("filterControl").oninput=e=>filter.frequency.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
-    document.getElementById("speedControl").oninput=e => {
-      stepInterval = Number(e.target.value);
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = setTimeout(step, stepInterval);
-      }
+    byId("clearBtn").onclick = () => {
+      stopPlayback();
+      grid.forEach(row => row.fill(0));
+      drawGrid();
     };
+    byId("randomBtn").onclick = () => {
+      grid = grid.map(row => row.map(() => +(Math.random()<0.3)));
+      snapshot = running ? grid.map(row => row.slice()) : null;
+      generation = 0;
+      transport();
+      drawGrid();
+    };
+
+    // A stroke always paints or always erases, even when it crosses itself.
+    let stroke = null;
+    function cell(e) {
+      const box = canvas.getBoundingClientRect();
+      return [Math.floor((e.clientX-box.left)*cols/box.width), Math.floor((e.clientY-box.top)*rows/box.height)];
+    }
+    canvas.onpointerdown = e => {
+      if (stroke || e.button !== 0) return;
+      const [x,y] = cell(e);
+      if (grid[y]?.[x] == null) return;
+      canvas.setPointerCapture(e.pointerId);
+      stroke = {id:e.pointerId,x,y,value:1-grid[y][x]};
+      paint(e);
+    };
+    function paint(e) {
+      if (e.pointerId !== stroke?.id) return;
+      const [x,y] = cell(e);
+      if (grid[y]?.[x] == null) return;
+      const dx=x-stroke.x, dy=y-stroke.y;
+      const steps = Math.max(1,Math.abs(dx),Math.abs(dy));
+      for (let i=1;i<=steps;i++) {
+        grid[stroke.y+Math.round(dy*i/steps)][stroke.x+Math.round(dx*i/steps)] = stroke.value;
+      }
+      Object.assign(stroke,{x,y});
+      drawGrid();
+    }
+    canvas.onpointermove = paint;
+    canvas.onlostpointercapture = e => { if (stroke?.id === e.pointerId) stroke=null; };
+
+    for (const panel of ["music","sound"]) {
+      byId(panel+"Tab").onclick = () => {
+        for (const id of ["music","sound"]) {
+          byId(id).hidden = id !== panel;
+          byId(id+"Tab").setAttribute("aria-pressed",id === panel);
+        }
+      };
+    }
+    function updateMapping(e) {
+      if (+byId("low").value > +byId("high").value) {
+        byId(e.target.id === "low" ? "high" : "low").value = e.target.value;
+      }
+      byId("mappingHint").textContent = {
+        xy:"Las columnas recorren la escala. Las filas superiores suenan más agudas.",
+        neighbors:"La cantidad de vecinos vivos elige la nota.",
+        direction:"La nota depende de la dirección hacia la que se agrupan las células vecinas.",
+        recursive:"Cada cuadrante se subdivide y aporta un grado a la melodía.",
+        guitar:"Seis cuerdas en afinación estándar. Cada columna suma un traste y se ajusta a la escala."
+      }[byId("pitchMapping").value];
+      drawGrid();
+    }
+    for (const id of ["root","scaleSelect","pitchMapping","low","high"]) byId(id).onchange = updateMapping;
+    function slider(id,out,format,param) {
+      const input = byId(id);
+      input.oninput = () => {
+        const value = Number(input.value);
+        byId(out).textContent = format(value);
+        if (param) param.setTargetAtTime(value,audioCtx.currentTime,0.015);
+      };
+      input.oninput();
+    }
+    slider("duration","lengthOut",v=>v+" ms");
+    slider("gainControl","gainOut",v=>Math.round(v*100)+" %",masterGain?.gain);
+    slider("filterControl","filterOut",v=>v+" Hz",filter?.frequency);
 
     // Recording is optional. Encoder failure must not block playback.
     const recordButton = byId("recordBtn");
@@ -415,7 +552,8 @@
 
       function resetButtons() {
         recordButton.disabled = false;
-        recordButton.textContent = "Start Recording";
+        recordButton.classList.remove("active");
+        recordButton.textContent = "Grabar";
         downloadButton.disabled = !recordingUrl;
       }
 
@@ -424,7 +562,7 @@
       };
       recorder.onerror = () => {
         failed = true;
-        report("Recording failed. Please retry.");
+        report("Falló la grabación. Intentá de nuevo.");
       };
       recorder.onstop = () => {
         const type = chunks[0]?.type || recorder.mimeType || "";
@@ -435,9 +573,9 @@
           if (recordingUrl) URL.revokeObjectURL(recordingUrl);
           recordingUrl = url;
           recordingName = "life-music-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + ext;
-          report("Recording ready to download.");
+          report("Grabación lista para descargar.");
         } else if (!failed) {
-          report("No usable audio was recorded. Try a longer recording.");
+          report("Probá con una grabación más larga.");
         }
         chunks = [];
         resetButtons();
@@ -448,18 +586,19 @@
         downloadButton.disabled = true;
         try {
           if (recorder.state !== "inactive") {
-            recordButton.textContent = "Processing…";
+            recordButton.textContent = "Procesando…";
             recorder.stop();
             return;
           }
           await enableAudio();
           failed = false;
           recorder.start();
-          recordButton.textContent = "Stop Recording";
+          recordButton.classList.add("active");
+          recordButton.textContent = "Finalizar";
           recordButton.disabled = false;
         } catch {
           resetButtons();
-          report("Recording unavailable. Check audio settings and retry.");
+          report("Revisá los ajustes de audio y volvé a intentar.");
         }
       };
 
@@ -476,11 +615,15 @@
         setupRecorder();
       } catch {
         recordButton.disabled = true;
-        report("Recording unavailable in this browser. Playback is still available.");
+        report("Este navegador permite reproducir pero no grabar.");
       }
     }
 
-    drawGrid();
+    // Start with a playable pattern. Clear returns an empty drawing surface.
+    byId("randomBtn").click();
+    resizeCanvas();
+    updateMapping();
+    new ResizeObserver(resizeCanvas).observe(canvas);
   </script>
 </body>
 </html>
