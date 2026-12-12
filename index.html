@@ -46,8 +46,19 @@ output{color:var(--accent);font-variant-numeric:tabular-nums}
 .wide{grid-column:1/-1}
 small{display:block;color:var(--muted);font-size:13px;line-height:1.5}
 footer{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
-.wave{display:flex;gap:9px;align-items:center;min-height:38px}
+fieldset{min-width:0;margin:0;padding:0;border:0}
+legend{margin-bottom:8px}
+.wave{display:flex;gap:8px;align-items:center;min-height:32px}
 .wave input{width:18px;height:18px;margin:0}
+.wave-cell input[type=range]{margin:0}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+summary{cursor:pointer;padding:4px 0}
+details .fields{margin-top:12px}
+#inspectBtn[aria-pressed=true]{background:#32303f;color:#e1d8ff}
+canvas.inspecting{cursor:cell}
+#cellInfo[hidden]{display:none}
+#cellInfo{min-height:1.5em;text-align:center;margin-top:6px;color:#c7c7d5}
+@media(max-width:375px){.actions{gap:0}.actions button{padding:0 8px}.actions svg{display:none}}
 #audioStatus:not(:empty){margin:12px 0;color:#91ebd7}
 @media(max-width:790px){
 main{padding:0 14px 24px;max-width:560px}
@@ -76,7 +87,7 @@ nav{margin:12px 0 2px;gap:6px}
 <div class="workspace">
 <section aria-label="Secuenciador">
   <div class="row stats"><span id="state">En espera</span><span id="generation"></span></div>
-  <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar."></canvas>
+  <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar." aria-describedby="cellInfo"></canvas>
   <nav aria-label="Reproducción">
     <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
     <button id="stepBtn"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg>Paso</button>
@@ -85,7 +96,9 @@ nav{margin:12px 0 2px;gap:6px}
   <div class="actions">
     <button id="randomBtn"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c6 0 6-12 12-12h3m-3-3 3 3-3 3"/></svg>Aleatorio</button>
     <button id="clearBtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Limpiar</button>
+    <button id="inspectBtn" aria-pressed="false" aria-controls="grid cellInfo">Inspeccionar</button>
   </div>
+  <small id="cellInfo" role="status" hidden></small>
 </section>
 <aside>
   <div class="tabs"><button id="musicTab" aria-pressed="true">Música</button><button id="soundTab" aria-pressed="false">Sintetizador</button></div>
@@ -99,18 +112,57 @@ nav{margin:12px 0 2px;gap:6px}
       <label>Octava máxima<select id="high"></select></label>
       <label>Asignar notas<select id="pitchMapping"><option value="xy">Posición XY</option><option value="neighbors">Vecinos</option><option value="direction">Dirección</option><option value="recursive">Recursiva</option><option value="guitar">Guitarra</option></select></label>
       <label>Sonar<select id="playbackPolicy"><option value="birth">Al nacer</option><option value="death">Al morir</option><option value="alive">Mientras vive</option></select></label>
-      <label class="wide"><span class="row">Duración de nota <output id="lengthOut"></output></span><input type="range" id="duration" min="50" max="3000" step="50" value="1000"></label>
+      <label class="wide"><span class="row">Duración sostenida <output id="lengthOut"></output></span><input type="range" id="duration" min="50" max="3000" step="50" value="1000"></label>
     </div>
     <small id="mappingHint"></small>
   </div>
   <div id="sound" hidden>
     <div class="fields">
-      <span class="wide">Formas de onda</span>
-      <label class="wave"><input type="checkbox" id="sine" checked>Senoidal</label><label class="wave"><input type="checkbox" id="square" >Cuadrada</label><label class="wave"><input type="checkbox" id="triangle" >Triangular</label><label class="wave"><input type="checkbox" id="sawtooth" >Sierra</label>
+      <label class="wide">Preset de sonido<select id="preset">
+        <option value="custom">Personalizado</option>
+        <option value="pulse">Pulso</option>
+        <option value="bells">Campanas</option>
+        <option value="ambient">Ambiente</option>
+      </select></label>
+      <fieldset class="wide">
+        <legend>Mezcla de ondas</legend>
+        <div class="fields">
+          <div class="wave-cell">
+            <label class="wave"><input type="checkbox" id="sine" checked>Senoidal</label>
+            <input type="range" id="sineLevel" aria-label="Volumen de onda senoidal" min="0" max="100" value="100">
+          </div>
+          <div class="wave-cell">
+            <label class="wave"><input type="checkbox" id="square">Cuadrada</label>
+            <input type="range" id="squareLevel" aria-label="Volumen de onda cuadrada" min="0" max="100" value="100">
+          </div>
+          <div class="wave-cell">
+            <label class="wave"><input type="checkbox" id="triangle">Triangular</label>
+            <input type="range" id="triangleLevel" aria-label="Volumen de onda triangular" min="0" max="100" value="100">
+          </div>
+          <div class="wave-cell">
+            <label class="wave"><input type="checkbox" id="sawtooth">Sierra</label>
+            <input type="range" id="sawtoothLevel" aria-label="Volumen de onda sierra" min="0" max="100" value="100">
+          </div>
+        </div>
+      </fieldset>
+      <label><span class="row">Ataque <output id="attackOut"></output></span><input type="range" id="attack" min="5" max="600" step="1" value="8"></label>
+      <label><span class="row">Liberación <output id="releaseOut"></output></span><input type="range" id="release" min="10" max="1500" step="10" value="90"></label>
       <label class="wide">Polifonía (1–16 voces)<input type="number" id="polyphony" min="1" max="16" value="4"></label>
       <label class="wide"><span class="row">Filtro paso bajo <output id="filterOut"></output></span><input type="range" id="filterControl" min="100" max="20000" step="100" value="20000"></label>
-      <small class="wide">Combiná las ondas para cambiar el timbre. Si desactivás todas, la simulación sigue en silencio.</small>
     </div>
+    <details>
+      <summary>Efectos</summary>
+      <div class="fields">
+        <label class="wide"><span class="row">Paneo por columna <output id="panOut"></output></span><input type="range" id="panWidth" min="0" max="100" value="0"></label>
+        <label class="wide">Delay sincronizado<select id="delayDivision">
+          <option value="1">Negra</option>
+          <option value="2" selected>Corchea</option>
+          <option value="3">Tresillo</option>
+        </select></label>
+        <label><span class="row">Mezcla <output id="delayMixOut"></output></span><input type="range" id="delayMix" min="0" max="75" value="0"></label>
+        <label><span class="row">Repetición <output id="delayFeedbackOut"></output></span><input type="range" id="delayFeedback" min="0" max="65" value="25"></label>
+      </div>
+    </details>
   </div>
   <footer><label><span class="row">Volumen <output id="gainOut"></output></span><input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label></footer>
 </aside>
@@ -126,6 +178,7 @@ nav{margin:12px 0 2px;gap:6px}
     let running = false;
     let timer = null;
     let generation = 0, snapshot = null, deadline = 0;
+    let inspecting = false, inspectedCell = null;
     for (const id of ["low","high"]) {
       for (let i=1; i<=7; i++) byId(id).add(new Option(i, i));
       byId(id).value = id === "low" ? 3 : 5;
@@ -160,15 +213,16 @@ nav{margin:12px 0 2px;gap:6px}
       const limiter = audioCtx.createWaveShaper();
       limiter.curve = Float32Array.from({length: 4097}, (_, i) =>
       0.95 * Math.tanh((i / 2048 - 1) / 0.95));
-      filter.connect(compressor).connect(masterGain).connect(limiter);
+      const dry = audioCtx.createGain();
+      filter.connect(dry).connect(compressor).connect(masterGain).connect(limiter);
       limiter.connect(audioCtx.destination);
 
-      return {audioCtx, masterGain, filter, limiter};
+      return {audioCtx, masterGain, filter, compressor, limiter, dry};
     }
 
-    let audioCtx, masterGain, filter, limiter;
+    let audioCtx, masterGain, filter, compressor, limiter, dry, delayGraph;
     try {
-      ({audioCtx, masterGain, filter, limiter} = setupAudio());
+      ({audioCtx, masterGain, filter, compressor, limiter, dry} = setupAudio());
       audioCtx.onstatechange = () => {
         if (audioCtx.state !== "running" && timer !== null) {
           pausePlayback();
@@ -179,6 +233,49 @@ nav{margin:12px 0 2px;gap:6px}
       report("Este navegador no admite audio web.");
       for (const id of ["startBtn", "stepBtn", "recordBtn", "gainControl", "filterControl"]) {
         byId(id).disabled = true;
+      }
+    }
+
+    function resetDelay() {
+      if (!audioCtx) return;
+      if (delayGraph) {
+        const { delay, feedback, wet } = delayGraph;
+        filter.disconnect(delay);
+        feedback.disconnect();
+        wet.gain.setTargetAtTime(0, audioCtx.currentTime, 0.006);
+        setTimeout(() => {
+          delay.disconnect();
+          wet.disconnect();
+        }, 50);
+      }
+
+      const delay = audioCtx.createDelay(2.5);
+      const feedback = audioCtx.createGain();
+      const wet = audioCtx.createGain();
+      delayGraph = { delay, feedback, wet };
+      updateDelay(true);
+      filter.connect(delay);
+      delay.connect(feedback).connect(delay);
+      delay.connect(wet).connect(compressor);
+    }
+
+    function delaySeconds() {
+      return 60 / currentBpm() / Number(byId("delayDivision").value);
+    }
+
+    function updateDelay(immediate = false) {
+      if (!delayGraph) return;
+      const now = audioCtx.currentTime;
+      const mix = Number(byId("delayMix").value) / 100;
+      const settings = [
+        [delayGraph.delay.delayTime, delaySeconds()],
+        [delayGraph.feedback.gain, Number(byId("delayFeedback").value) / 100],
+        [delayGraph.wet.gain, mix],
+        [dry.gain, 1 - mix]
+      ];
+      for (const [param, value] of settings) {
+        if (immediate) param.setValueAtTime(value, now);
+        else param.setTargetAtTime(value, now, 0.02);
       }
     }
 
@@ -236,6 +333,7 @@ nav{margin:12px 0 2px;gap:6px}
           ctx.fillRect(c*cellSize+gap,r*cellSize+gap,cellSize-gap*2,cellSize-gap*2);
         }
       }
+      drawInspection();
     }
 
     // Local direction points toward the centre of neighboring live cells.
@@ -247,6 +345,7 @@ nav{margin:12px 0 2px;gap:6px}
           y -= i;
         }
       }
+      if (x === 0 && y === 0) return null;
       return (Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     }
 
@@ -255,6 +354,12 @@ nav{margin:12px 0 2px;gap:6px}
       const half = size/2;
       const quadrant = 2*Math.floor(r/half) + Math.floor(c/half);
       return quadrant + recursiveDegree(r%half,c%half,half);
+    }
+
+    const openStrings = [64,59,55,50,45,40];
+
+    function stringIndex(row) {
+      return Math.floor(row*openStrings.length/rows);
     }
 
     function getNote(r,c) {
@@ -266,11 +371,11 @@ nav{margin:12px 0 2px;gap:6px}
       let degree = c;
       switch (byId("pitchMapping").value) {
         case "neighbors": degree = getNeighbors(r,c); break;
-        case "direction": degree = direction(r,c); break;
+        case "direction": degree = direction(r,c) ?? 0; break;
         case "recursive": degree = recursiveDegree(r,c); break;
         case "guitar": {
           // Standard E4 B3 G3 D3 A2 E2, snapped to the closest allowed pitch.
-          const target = [64,59,55,50,45,40][Math.floor(r*6/rows)] + c;
+          const target = openStrings[stringIndex(r)] + c;
           for (let d=0;d<=6;d++) {
             for (const note of [target-d,target+d]) {
               if (scale.includes((note-root+12)%12)) {
@@ -301,51 +406,84 @@ nav{margin:12px 0 2px;gap:6px}
 
     function trimVoices(limit) {
       while (voices.size > limit) {
-        const oldest = voices.values().next().value;
-        voices.delete(oldest);
+        const voice = voices.values().next().value;
+        voices.delete(voice);
         const now = audioCtx.currentTime;
-        const gain = oldest.envelope.gain;
-        const level = gain.value;
-        gain.cancelScheduledValues(now);
-        gain.setValueAtTime(level, now);
-        gain.linearRampToValueAtTime(0, now + 0.012);
-        for (const osc of oldest.oscillators) osc.stop(now + 0.013);
+        const { gain } = voice.envelope;
+        const end = Math.min(voice.end, now + 0.012);
+        if (end <= now) continue;
+        if (typeof gain.cancelAndHoldAtTime === "function") {
+          gain.cancelAndHoldAtTime(now);
+        } else {
+          const { start, peak, heldUntil, level } = voice;
+          const currentLevel = now <= peak
+            ? level * (now - start) / (peak - start)
+            : level * Math.min(1, (voice.end - now) / (voice.end - heldUntil));
+          gain.cancelScheduledValues(now);
+          gain.setValueAtTime(Math.max(0, currentLevel), now);
+        }
+        gain.linearRampToValueAtTime(0, end);
+        for (const osc of voice.oscillators) osc.stop(end);
       }
     }
 
     byId("polyphony").oninput = () => trimVoices(voiceLimit());
     byId("polyphony").onchange = e => e.target.value = voiceLimit();
 
-    function playNote(note) {
-      const layers = waveforms.filter(type => byId(type).checked);
+    function panForColumn(column) {
+      const position = 2 * column / (cols - 1) - 1;
+      return position * Number(byId("panWidth").value) / 100;
+    }
+
+    function playNote(note, column) {
+      const layers = [];
+      for (const type of waveforms) {
+        const level = Number(byId(type + "Level").value) / 100;
+        if (byId(type).checked && level > 0) layers.push({ type, level });
+      }
       if (!layers.length) return;
       trimVoices(voiceLimit() - 1);
-      const now = audioCtx.currentTime;
-      const duration = Number(byId("duration").value)/1000;
+
+      const start = audioCtx.currentTime;
+      const peak = start + Number(byId("attack").value) / 1000;
+      const heldUntil = peak + Number(byId("duration").value) / 1000;
+      const end = heldUntil + Number(byId("release").value) / 1000;
+      const power = layers.reduce((sum, layer) => sum + layer.level ** 2, 0);
+      const level = 0.2 / Math.max(1, Math.sqrt(power));
       const envelope = audioCtx.createGain();
-      envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(0.2 / Math.sqrt(layers.length), now + 0.008);
-      envelope.gain.exponentialRampToValueAtTime(0.001, now + duration*0.98);
-      envelope.gain.linearRampToValueAtTime(0, now + duration);
-      envelope.connect(filter);
-      const voice = {envelope, oscillators: new Set()};
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(level, peak);
+      envelope.gain.setValueAtTime(level, heldUntil);
+      envelope.gain.linearRampToValueAtTime(0, end);
+      const panner = audioCtx.createStereoPanner();
+      panner.pan.value = panForColumn(column);
+      envelope.connect(panner).connect(filter);
+
+      const voice = {
+        envelope, panner, column, oscillators: new Set(),
+        start, peak, heldUntil, end, level
+      };
       voices.add(voice);
-      for (const type of layers) {
+      for (const layer of layers) {
         const osc = audioCtx.createOscillator();
-        voice.oscillators.add(osc);
-        osc.type = type;
+        const layerGain = audioCtx.createGain();
+        layerGain.gain.value = layer.level;
+        osc.type = layer.type;
         osc.frequency.value = midiToFreq(note);
-        osc.connect(envelope);
+        osc.connect(layerGain).connect(envelope);
+        voice.oscillators.add(osc);
         osc.onended = () => {
           osc.disconnect();
+          layerGain.disconnect();
           voice.oscillators.delete(osc);
           if (!voice.oscillators.size) {
             voices.delete(voice);
             envelope.disconnect();
+            panner.disconnect();
           }
         };
-        osc.start(now);
-        osc.stop(now + duration);
+        osc.start(start);
+        osc.stop(end);
       }
     }
 
@@ -355,18 +493,19 @@ nav{margin:12px 0 2px;gap:6px}
       let notesToPlay = [];
 
       for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
-        if (playback==="birth" && newGrid[r][c]&&!grid[r][c])
-        notesToPlay.push(getNote(r,c));
-        else if (playback==="death" && !newGrid[r][c]&&grid[r][c])
-        notesToPlay.push(getNote(r,c));
-        else if (playback==="alive" && newGrid[r][c])
-        notesToPlay.push(getNote(r,c));
+        const wasAlive = grid[r][c];
+        const isAlive = newGrid[r][c];
+        const shouldPlay = (playback === "birth" && isAlive && !wasAlive)
+          || (playback === "death" && wasAlive && !isAlive)
+          || (playback === "alive" && isAlive);
+        if (shouldPlay) notesToPlay.push({ note: getNote(r,c), column: c });
       }
 
       const count = Math.min(voiceLimit(), notesToPlay.length);
       for (let i=0;i<count;i++) {
         const index = Math.floor(Math.random()*notesToPlay.length);
-        playNote(notesToPlay[index]);
+        const { note, column } = notesToPlay[index];
+        playNote(note, column);
         notesToPlay[index] = notesToPlay[notesToPlay.length-1];
         notesToPlay.pop();
       }
@@ -375,8 +514,12 @@ nav{margin:12px 0 2px;gap:6px}
       drawGrid();
     }
 
+    function currentBpm() {
+      return Math.min(300, Math.max(30, Number(byId("bpm").value) || 100));
+    }
+
     function intervalMs() {
-      return 60000 / Math.min(300,Math.max(30,Number(byId("bpm").value)||100)) / Number(byId("division").value);
+      return 60000 / currentBpm() / Number(byId("division").value);
     }
 
     function schedule() {
@@ -399,10 +542,13 @@ nav{margin:12px 0 2px;gap:6px}
       }
     }
     byId("division").onchange = tempoChanged;
-    byId("bpm").oninput = tempoChanged;
-    byId("bpm").onchange = e => {
-      e.target.value = Math.round(Math.min(300, Math.max(30, Number(e.target.value)||100)));
+    byId("bpm").oninput = () => {
       tempoChanged();
+      updateDelay();
+    };
+    byId("bpm").onchange = e => {
+      e.target.value = Math.round(currentBpm());
+      byId("bpm").oninput();
     };
 
     function transport() {
@@ -442,6 +588,7 @@ nav{margin:12px 0 2px;gap:6px}
       ++playbackId;
       running = false;
       trimVoices(0);
+      resetDelay();
       clearTimeout(timer);
       timer = null;
       transport();
@@ -479,7 +626,13 @@ nav{margin:12px 0 2px;gap:6px}
       return [Math.floor((e.clientX-box.left)*cols/box.width), Math.floor((e.clientY-box.top)*rows/box.height)];
     }
     canvas.onpointerdown = e => {
-      if (stroke || e.button !== 0) return;
+      if (e.button !== 0) return;
+      if (inspecting) {
+        inspect(...cell(e));
+        canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (stroke) return;
       const [x,y] = cell(e);
       if (grid[y]?.[x] == null) return;
       canvas.setPointerCapture(e.pointerId);
@@ -498,8 +651,69 @@ nav{margin:12px 0 2px;gap:6px}
       Object.assign(stroke,{x,y});
       drawGrid();
     }
-    canvas.onpointermove = paint;
+    canvas.onpointermove = e => {
+      if (inspecting) inspect(...cell(e));
+      else paint(e);
+    };
     canvas.onlostpointercapture = e => { if (stroke?.id === e.pointerId) stroke=null; };
+
+    function drawInspection() {
+      if (!inspecting || !inspectedCell) return;
+      const { x, y } = inspectedCell;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = Math.max(1, cellSize / 9);
+      ctx.strokeRect(x * cellSize + 1, y * cellSize + 1, cellSize - 2, cellSize - 2);
+
+      const note = getNote(y,x);
+      const name = byId("root").options[note % 12].textContent;
+      const octave = Math.floor(note / 12) - 1;
+      const heading = direction(y,x);
+      const compass = ["este","noreste","norte","noroeste","oeste","suroeste","sur","sureste"];
+      const descriptions = {
+        xy: "columna " + (x + 1),
+        neighbors: getNeighbors(y,x) + " vecinos",
+        direction: heading === null ? "sin dirección dominante" : compass[heading],
+        recursive: "grado " + (recursiveDegree(y,x) % scales[byId("scaleSelect").value].length + 1),
+        guitar: "cuerda " + (stringIndex(y) + 1) + " · traste " + x
+      };
+      const message = name + octave + " · " + descriptions[byId("pitchMapping").value];
+      const output = byId("cellInfo");
+      if (output.textContent !== message) output.textContent = message;
+    }
+
+    function inspect(x,y) {
+      if (grid[y]?.[x] == null) return;
+      if (inspectedCell?.x === x && inspectedCell?.y === y) return;
+      inspectedCell = { x, y };
+      drawGrid();
+    }
+
+    byId("inspectBtn").onclick = () => {
+      inspecting = !inspecting;
+      stroke = null;
+      byId("inspectBtn").setAttribute("aria-pressed", inspecting);
+      byId("cellInfo").hidden = !inspecting;
+      canvas.classList.toggle("inspecting", inspecting);
+      canvas.setAttribute("aria-label", inspecting
+        ? "Cuadrícula de notas. Elegí una célula o usá las flechas."
+        : "Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar.");
+      if (inspecting) {
+        canvas.tabIndex = 0;
+        inspectedCell ??= { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+      } else {
+        canvas.removeAttribute("tabindex");
+      }
+      drawGrid();
+    };
+
+    canvas.onkeydown = event => {
+      if (!inspecting) return;
+      const moves = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
+      const move = moves[event.key];
+      if (!move) return;
+      event.preventDefault();
+      inspect(inspectedCell.x + move[0], inspectedCell.y + move[1]);
+    };
 
     for (const panel of ["music","sound"]) {
       byId(panel+"Tab").onclick = () => {
@@ -523,18 +737,70 @@ nav{margin:12px 0 2px;gap:6px}
       drawGrid();
     }
     for (const id of ["root","scaleSelect","pitchMapping","low","high"]) byId(id).onchange = updateMapping;
-    function slider(id,out,format,param) {
+    function slider(id,out,format,param,onChange) {
       const input = byId(id);
       input.oninput = () => {
         const value = Number(input.value);
         byId(out).textContent = format(value);
         if (param) param.setTargetAtTime(value,audioCtx.currentTime,0.015);
+        onChange?.();
       };
       input.oninput();
     }
     slider("duration","lengthOut",v=>v+" ms");
     slider("gainControl","gainOut",v=>Math.round(v*100)+" %",masterGain?.gain);
     slider("filterControl","filterOut",v=>v+" Hz",filter?.frequency);
+
+    const showMilliseconds = value => value + " ms";
+    const showPercent = value => value + " %";
+    slider("attack","attackOut",showMilliseconds);
+    slider("release","releaseOut",showMilliseconds);
+    slider("panWidth","panOut",showPercent,null,() => {
+      for (const voice of voices) {
+        voice.panner.pan.setTargetAtTime(panForColumn(voice.column), audioCtx.currentTime, 0.02);
+      }
+    });
+    slider("delayMix","delayMixOut",showPercent,null,() => updateDelay());
+    slider("delayFeedback","delayFeedbackOut",showPercent,null,() => updateDelay());
+    byId("delayDivision").oninput = () => updateDelay();
+
+    const presets = {
+      pulse: {
+        levels: { sine: 75, square: 35, triangle: 0, sawtooth: 15 },
+        attack: 5, release: 60, filterControl: 3200,
+        panWidth: 20, delayDivision: 2, delayMix: 0, delayFeedback: 20
+      },
+      bells: {
+        levels: { sine: 80, square: 0, triangle: 40, sawtooth: 0 },
+        attack: 7, release: 600, filterControl: 7200,
+        panWidth: 55, delayDivision: 3, delayMix: 25, delayFeedback: 30
+      },
+      ambient: {
+        levels: { sine: 50, square: 0, triangle: 75, sawtooth: 10 },
+        attack: 260, release: 1200, filterControl: 2400,
+        panWidth: 80, delayDivision: 1, delayMix: 42, delayFeedback: 55
+      }
+    };
+
+    const presetSelect = byId("preset");
+    presetSelect.onchange = () => {
+      const preset = presets[presetSelect.value];
+      if (!preset) return;
+      const { levels, ...settings } = preset;
+      for (const type of waveforms) {
+        byId(type).checked = levels[type] > 0;
+        byId(type + "Level").value = levels[type];
+      }
+      for (const [id, value] of Object.entries(settings)) byId(id).value = value;
+      for (const id of Object.keys(settings)) byId(id).oninput();
+    };
+    for (const id of [
+      ...waveforms, ...waveforms.map(type => type + "Level"),
+      "attack", "release", "filterControl", "panWidth", "delayDivision", "delayMix", "delayFeedback"
+    ]) {
+      byId(id).addEventListener("input", () => { presetSelect.value = "custom"; });
+    }
+    resetDelay();
 
     // Recording is optional. Encoder failure must not block playback.
     const recordButton = byId("recordBtn");
