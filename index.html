@@ -98,7 +98,9 @@
     const rows = 30, cols = 30;
     let cellSize;
     let grid = Array.from({length: rows}, () => Array(cols).fill(0));
+    const byId = id => document.getElementById(id);
     let running = false;
+    let timer = null;
     let stepInterval = 300;
 
     function resizeCanvas(){
@@ -122,7 +124,7 @@
 
     let recorder, recordedChunks = [];
 
-    // 🎼 Scales 
+    // 🎼 Scales
     const scales = {
       "Major": [0,2,4,5,7,9,11],
       "Minor": [0,2,3,5,7,8,10],
@@ -149,12 +151,12 @@
 
     function nextGen() {
       return grid.map((row,r)=>
-        row.map((cell,c)=>{
-          const n=getNeighbors(r,c);
-          if (cell && (n===2||n===3)) return 1;
-          if (!cell && n===3) return 1;
-          return 0;
-        })
+      row.map((cell,c)=>{
+        const n=getNeighbors(r,c);
+        if (cell && (n===2||n===3)) return 1;
+        if (!cell && n===3) return 1;
+        return 0;
+      })
       );
     }
 
@@ -223,11 +225,11 @@
 
       for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
         if (playback==="birth" && newGrid[r][c]&&!grid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
         else if (playback==="death" && !newGrid[r][c]&&grid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
         else if (playback==="alive" && newGrid[r][c])
-          notesToPlay.push(getNote(r,c));
+        notesToPlay.push(getNote(r,c));
       }
 
       const polyphony = parseInt(document.getElementById("polyphony").value) || 4;
@@ -239,7 +241,7 @@
 
       grid=newGrid;
       drawGrid();
-      setTimeout(step, stepInterval);
+      timer = setTimeout(step, stepInterval);
     }
 
     // Interaction (mouse + touch)
@@ -279,13 +281,33 @@
     canvas.addEventListener("touchmove",(e)=>{if(mouseDown) toggleCellEvent(e);});
 
     // Controls
-    document.getElementById("startBtn").onclick=()=>{running=true;step();};
-    document.getElementById("stopBtn").onclick=()=>running=false;
+    function startPlayback() {
+      if (running) return;
+      running = true;
+      byId("startBtn").disabled = true;
+      step();
+    }
+
+    function stopPlayback() {
+      running = false;
+      clearTimeout(timer);
+      timer = null;
+      byId("startBtn").disabled = false;
+    }
+
+    byId("startBtn").onclick = startPlayback;
+    byId("stopBtn").onclick = stopPlayback;
     document.getElementById("clearBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>0));drawGrid();};
     document.getElementById("randomBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>Math.random()>.7?1:0));drawGrid();};
     document.getElementById("gainControl").oninput=e=>masterGain.gain.value=e.target.value;
     document.getElementById("filterControl").oninput=e=>filter.frequency.value=e.target.value;
-    document.getElementById("speedControl").oninput=e=>stepInterval=parseInt(e.target.value);
+    document.getElementById("speedControl").oninput=e => {
+      stepInterval = Number(e.target.value);
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = setTimeout(step, stepInterval);
+      }
+    };
 
     // Recording
     const dest=audioCtx.createMediaStreamDestination();
