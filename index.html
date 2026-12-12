@@ -120,7 +120,19 @@
     filter.type = "lowpass";
     filter.frequency.value = 20000;
     masterGain.gain.value = 0.2;
-    masterGain.connect(filter).connect(audioCtx.destination);
+    const compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -12;
+    compressor.knee.value = 6;
+    compressor.ratio.value = 6;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.15;
+
+    // Soft saturation bounds even transients that pass through the compressor.
+    const limiter = audioCtx.createWaveShaper();
+    limiter.curve = Float32Array.from({length: 4097}, (_, i) =>
+    0.95 * Math.tanh((i / 2048 - 1) / 0.95));
+    filter.connect(compressor).connect(masterGain).connect(limiter);
+    limiter.connect(audioCtx.destination);
 
     let recorder, recordedChunks = [];
 
@@ -228,10 +240,10 @@
       const now = audioCtx.currentTime;
       const envelope = audioCtx.createGain();
       envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(0.2, now + 0.008);
+      envelope.gain.linearRampToValueAtTime(0.2 / Math.sqrt(layers.length), now + 0.008);
       envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
       envelope.gain.linearRampToValueAtTime(0, now + 1);
-      envelope.connect(masterGain);
+      envelope.connect(filter);
       const voice = {envelope, oscillators: new Set()};
       voices.add(voice);
       for (const type of layers) {
@@ -336,8 +348,8 @@
     byId("stopBtn").onclick = stopPlayback;
     document.getElementById("clearBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>0));drawGrid();};
     document.getElementById("randomBtn").onclick=()=>{grid=grid.map(r=>r.map(()=>Math.random()>.7?1:0));drawGrid();};
-    document.getElementById("gainControl").oninput=e=>masterGain.gain.value=e.target.value;
-    document.getElementById("filterControl").oninput=e=>filter.frequency.value=e.target.value;
+    document.getElementById("gainControl").oninput=e=>masterGain.gain.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
+    document.getElementById("filterControl").oninput=e=>filter.frequency.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.015);
     document.getElementById("speedControl").oninput=e => {
       stepInterval = Number(e.target.value);
       if (timer !== null) {
@@ -348,7 +360,7 @@
 
     // Recording
     const dest=audioCtx.createMediaStreamDestination();
-    filter.connect(dest);
+    limiter.connect(dest);
     recorder=new MediaRecorder(dest.stream);
     recorder.ondataavailable=e=>recordedChunks.push(e.data);
     recorder.onstop=()=>{
