@@ -65,6 +65,42 @@
   check(!grid.flat().some(Boolean), "Stop restored an extinct cell");
   check(!running && timer === null && generation === 0, "Stop did not reset transport");
 
+  function chooseInstrument(name) {
+    instrument.value = name;
+    updateInstrument();
+  }
+  // A stamp that crosses the border must evolve just like one in the center.
+  for (const [category, entries] of patternGroups) {
+    for (const entry of entries) {
+      byId("clearBtn").click();
+      selectTool(parsePattern(...entry));
+      stampCells(0,0,(x,y) => setCell(x,y,1));
+      const original = JSON.stringify(grid);
+      check(grid.flat().filter(Boolean).length === activePattern.cells.length, entry[0]);
+      if (category === "Estáticos" || category === "Osciladores") {
+        for (let n=0;n<(entry[2] || 1);n++) grid = nextGen();
+        check(original === JSON.stringify(grid), "Period: " + entry[0]);
+      }
+    }
+  }
+  selectTool(null);
+  chooseInstrument("chords");
+  check(chordNotes(60).join() === "60,64,67", "Major triad");
+  set("inversion",1);
+  check(chordNotes(62).join() === "65,69,74", "Minor triad inversion");
+  set("inversion",0);
+  playEvents([0],performance.now());
+  check(voices.size === 3, "Chord voices");
+  chooseInstrument("bass");
+  playEvents([2,0,4],performance.now());
+  check(voices.size === 1 && lastBass === 36, "Bass priority");
+  chooseInstrument("drums");
+  set("polyphony",8);
+  playEvents([0,1,150,300,450,600,750],performance.now());
+  check(voices.size === 6, "Percussion bands");
+  chooseInstrument("melody");
+  set("polyphony",4);
+
   byId("randomBtn").click();
   await startPlayback(true);
   check(generation === 1 && !running && timer === null,"Single step");
