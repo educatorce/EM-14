@@ -169,6 +169,52 @@ body.immersive{background:#000;overflow:hidden}
 .immersive #exitBtn{display:flex;flex:0 0 44px}
 .immersive.controls-off #dock{display:none}
 @media(max-width:380px){.immersive nav button{padding:0 4px;font-size:12px}}
+[hidden]{display:none!important}
+#music .fields{row-gap:12px}
+#music .wide:has(#instrument){display:flex;align-items:center;gap:14px}
+#instrument{margin:0;font-weight:600;color:#e1d8ff}
+#instrumentHint{margin-top:8px}
+#summary{line-height:1.4}
+#patternBtn,#patternsFull{color:#dfd1ff}
+#patternsFull{display:none}
+.immersive #patternsFull{display:flex;position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:5;background:#191920eb}
+#patternDialog{width:min(490px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:0 18px;background:#191920;color:inherit;border:1px solid #41414d;border-radius:18px}
+#patternDialog::backdrop{background:#06060bbb}
+#patternDialog h2{font-size:19px;margin:0}
+#patternDialog h3{font-size:13px;color:var(--muted);margin:16px 0 8px;font-weight:500}
+#patternDialog header{display:flex;position:sticky;top:0;width:auto;right:auto;background:#191920;z-index:1;margin:0;padding:10px 0}
+#patternDialog button{min-height:44px}
+#patternDialog .library{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px}
+#patternDialog .library button{flex-direction:column;font-size:12px;gap:4px;padding:9px 2px;overflow-wrap:anywhere}
+.library canvas{width:48px;height:42px;cursor:inherit;touch-action:pan-y;outline:0;background:transparent}
+.library [aria-pressed=true]{border-color:var(--accent);background:#393149}
+#patternTools{position:sticky;bottom:-1px;background:#191920;padding:10px 0;display:grid;gap:8px;border-top:1px solid var(--line);margin-top:14px}
+#patternTools .row button{flex:1;padding:0 6px;font-size:13px}
+#usePattern{background:var(--accent);color:#211732}
+#freeDraw{color:var(--accent)}
+#stampName{font-weight:600}
+#stampPreview{height:52px;width:60px;outline:0;cursor:default}
+#patternBtn.active,#patternsFull.active{background:#393149;color:#e1d8ff}
+#drumBands{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px;color:#d8d1eb}
+#drumBands span{border-left:3px solid var(--band);padding-left:6px}
+@media(max-height:530px){
+  #patternDialog{max-height:95dvh;width:min(720px,96vw)}
+  #patternBody{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+  #patternTools{align-self:start;top:66px;bottom:auto;max-height:calc(95dvh - 78px);overflow:auto;margin-top:6px}
+  #patternTools small:last-child{display:none}
+  #patternTools button{min-height:42px}
+  #stampPreview{height:40px;width:44px}
+}
+@media(max-width:970px),(max-height:540px){
+  .actions{gap:2px;flex-wrap:nowrap}
+  .actions button{padding:0 5px;font-size:12px}
+  .actions svg{display:none}
+}
+@media(max-width:350px),(orientation:landscape) and (max-width:680px){
+  .actions button{padding:0 3px;font-size:11px}
+  .actions{gap:0}
+  .actions button svg{display:none}
+}
 </style>
 </head>
 <body>
@@ -189,6 +235,7 @@ body.immersive{background:#000;overflow:hidden}
   <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar." aria-describedby="cellInfo"></canvas>
 
   <div class="actions">
+    <button id="patternBtn" aria-haspopup="dialog">Patrones</button>
     <button id="randomBtn"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c6 0 6-12 12-12h3m-3-3 3 3-3 3"/></svg>Aleatorio</button>
     <button id="clearBtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Limpiar</button>
     <button id="inspectBtn" aria-pressed="false" aria-controls="grid cellInfo">Inspeccionar</button>
@@ -206,6 +253,29 @@ body.immersive{background:#000;overflow:hidden}
   <div class="row sheet-head"><strong id="panelTitle">Música</strong><button id="closePanel" aria-label="Cerrar panel">×</button></div>
   <div id="music">
     <div class="fields">
+      <label class="wide">Instrumento<select id="instrument">
+        <option value="melody">Melodía</option>
+        <option value="chords">Acordes</option>
+        <option value="bass">Bajo</option>
+        <option value="drums">Percusión</option>
+      </select></label>
+      <label data-for="chords">Estructura<select id="chordType">
+        <option value="triad">Tríada</option><option value="fifth">Quinta</option>
+        <option value="seventh">Séptima</option><option value="ninth">Novena</option>
+        <option value="sus2">Sus2</option><option value="sus4">Sus4</option>
+      </select></label>
+      <label data-for="chords">Inversión<select id="inversion">
+        <option value="0">Fundamental</option><option value="1">Primera</option>
+        <option value="2">Segunda</option><option value="3">Tercera</option><option value="4">Cuarta</option>
+      </select></label>
+      <label data-for="bass">Octava del bajo<select id="bassOctave"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <label data-for="bass"><span class="row">Glide <output id="glideOut"></output></span><input id="glide" type="range" min="0" max="500" step="5" value="0"></label>
+      <label class="wide" data-for="bass chords">Prioridad<select id="priority">
+        <option value="low">Nota más grave</option><option value="high">Nota más aguda</option>
+        <option value="left">Izquierda</option><option value="right">Derecha</option>
+        <option value="rotate">Rotativa</option>
+      </select></label>
+      <div class="wide" data-for="drums" id="drumBands"></div>
       <label>Nota raíz<select id="root"><option value="0">Do</option><option value="1">Do♯</option><option value="2">Re</option><option value="3">Re♯</option><option value="4">Mi</option><option value="5">Fa</option><option value="6">Fa♯</option><option value="7">Sol</option><option value="8">Sol♯</option><option value="9">La</option><option value="10">La♯</option><option value="11">Si</option></select></label>
       <label>Escala<select id="scaleSelect"><option value="Major">Mayor</option><option value="Minor">Menor</option><option value="Dorian">Dórica</option><option value="Phrygian">Frigia</option><option value="Lydian">Lidia</option><option value="Mixolydian">Mixolidia</option><option value="Locrian">Locria</option><option value="Harmonic Minor">Menor armónica</option><option value="Pentatonic Major">Pentatónica mayor</option><option value="Pentatonic Minor">Pentatónica menor</option></select></label>
       <label>Tempo (BPM)<input type="number" id="bpm" min="30" max="300" value="100"></label>
@@ -217,6 +287,7 @@ body.immersive{background:#000;overflow:hidden}
       <label class="wide"><span class="row">Duración sostenida <output id="lengthOut"></output></span><input type="range" id="duration" min="50" max="3000" step="50" value="1000"></label>
     </div>
     <small id="mappingHint"></small>
+    <small id="instrumentHint"></small>
   </div>
   <div id="sound" hidden>
     <div class="fields">
@@ -286,6 +357,23 @@ body.immersive{background:#000;overflow:hidden}
 </aside>
 </div>
 </main>
+<button id="patternsFull" aria-haspopup="dialog">Patrones</button>
+<dialog id="patternDialog" aria-labelledby="patternTitle">
+  <header><h2 id="patternTitle">Patrones de Conway</h2><button id="closeLibrary" aria-label="Cerrar biblioteca">✕</button></header>
+  <div id="patternBody">
+    <div id="library"></div>
+    <div id="patternTools">
+      <div class="row">
+        <canvas id="stampPreview" width="120" height="104" aria-hidden="true"></canvas>
+        <div><span id="stampName"></span><small id="stampInfo"></small></div>
+      </div>
+      <div class="row"><button id="rotateStamp">↻ Rotar</button><button id="mirrorStamp">↔ Reflejar</button></div>
+      <button id="usePattern">Usar patrón</button>
+      <button id="freeDraw">Dibujo libre</button>
+      <small>Arrastrá para ubicar el patrón y soltá para colocarlo. Podés repetirlo con otro toque.</small>
+    </div>
+  </div>
+</dialog>
 <button id="immersiveControls" aria-controls="dock" aria-expanded="false">Controles</button>
 <div id="dock"><div class="dock-body">
   <nav aria-label="Reproducción">
@@ -563,7 +651,7 @@ body.immersive{background:#000;overflow:hidden}
         const flash = Math.min(10, Math.ceil(Math.max(sound * 10, birth * 5)));
         const opacity = live ? 12 : Math.min(12,Math.ceil(12 * Math.max(sound,tail)));
         if (flash || (opacity && !live)) moving = true;
-        if (live && notesDirty) previousNotes[k] = getNote(r,c);
+        if (live && notesDirty) previousNotes[k] = mappedNote(r,c);
         const note = opacity ? previousNotes[k] % 12 : -1;
         const selected = canInspect() && inspectedCell?.x === c && inspectedCell.y === r;
         const key = ((note+1)*16 + flash)*32 + opacity*2 + Number(selected);
@@ -577,6 +665,13 @@ body.immersive{background:#000;overflow:hidden}
         }
       }
       ctx.globalAlpha = 1;
+      if (instrument.value === "drums") {
+        for (let i=0; i<drumNames.length; i++) {
+          ctx.fillStyle = pitchToColor(drumNotes[i]);
+          ctx.fillRect(0, i*5*cellHeight, Math.max(2,cellWidth*0.14), 5*cellHeight);
+        }
+      }
+      drawStamps();
       if (cachedPopulation !== population) {
         cachedPopulation = population;
         byId("population").textContent = population + " vivas";
@@ -658,6 +753,180 @@ body.immersive{background:#000;overflow:hidden}
       return (octave+1)*12 + (root+scale[degree%scale.length])%12;
     }
 
+    const instrument = byId("instrument");
+    const structures = {
+      fifth: [0,4], triad: [0,2,4], seventh: [0,2,4,6], ninth: [0,2,4,6,8],
+      sus2: [0,1,4], sus4: [0,3,4]
+    };
+    const drumNames = ["Hi-hat abierto","Hi-hat cerrado","Platillo","Caja","Tom","Bombo"];
+    const drumRow = r => Math.floor(r * drumNames.length / rows);
+    const drumNotes = [11,9,7,5,3,0];
+    let lastBass = null;
+    let priorityCursor = -1;
+
+    function chordNotes(base) {
+      const scale = scales[byId("scaleSelect").value];
+      const root = Number(byId("root").value);
+      const degree = scale.indexOf((base-root+12)%12);
+      const offsets = structures[byId("chordType").value];
+      // Approximate seven-degree spacing when only five scale tones are available.
+      const steps = scale.length === 5
+        ? offsets.map(step => Math.round(step * 5 / 7))
+        : offsets;
+      const notes = steps.map(step => {
+        const index = degree + step;
+        return base + scale[index % scale.length] - scale[degree] + 12*Math.floor(index/scale.length);
+      });
+      const inversion = Math.min(notes.length-1,Number(byId("inversion").value));
+      for (let i=0; i<inversion; i++) {
+        let bottom = notes.shift();
+        while (bottom <= notes[notes.length-1]) bottom += 12;
+        notes.push(bottom);
+      }
+      const floor = (Number(byId("low").value)+1)*12;
+      const ceiling = (Number(byId("high").value)+2)*12 - 1;
+      while (notes[notes.length-1] > ceiling && notes[0]-12 >= floor) {
+        for (let i=0; i<notes.length; i++) notes[i] -= 12;
+      }
+      while (notes[notes.length-1] > 119) {
+        for (let i=0; i<notes.length; i++) notes[i] -= 12;
+      }
+      return notes;
+    }
+
+    function mappedNote(r,c) {
+      if (instrument.value === "drums") return drumNotes[drumRow(r)];
+      const note = getNote(r,c);
+      if (instrument.value === "bass") return (Number(byId("bassOctave").value)+1)*12 + note%12;
+      return note;
+    }
+
+    function prioritize(cells) {
+      const mode = byId("priority").value;
+      const events = cells.map(index => {
+        const column = index % cols;
+        return { index, column, note:mappedNote(Math.floor(index/cols), column) };
+      });
+      if (mode === "rotate") {
+        const pivot = events.findIndex(event => event.index > priorityCursor);
+        if (pivot > 0) events.push(...events.splice(0,pivot));
+      } else {
+        const key = mode === "left" || mode === "right" ? "column" : "note";
+        const order = mode === "high" || mode === "right" ? -1 : 1;
+        events.sort((a,b) => order * (a[key]-b[key]));
+      }
+      return events;
+    }
+
+    function playHarmony(cells,now) {
+      let remaining = voiceLimit();
+      for (const event of prioritize(cells)) {
+        if (instrument.value === "bass") {
+          const glide = Number(byId("glide").value)/1000;
+          if (playNote(event.note,event.column,lastBass,glide)) {
+            lastBass = event.note;
+            playedAt[event.index] = now;
+          }
+          priorityCursor = event.index;
+          return;
+        }
+        const chord = chordNotes(event.note);
+        if (chord.length > remaining) break;
+        for (const pitch of chord) {
+          if (playNote(pitch,event.column)) playedAt[event.index] = now;
+        }
+        remaining -= chord.length;
+        priorityCursor = event.index;
+        if (remaining < chord.length) break;
+      }
+    }
+
+    // A single reusable noise recording supplies the hats, cymbal and snare.
+    let drumNoise;
+    function playDrum(band,column) {
+      trimVoices(voiceLimit()-1);
+      const start = audioCtx.currentTime;
+      const duration = [0.36,0.065,0.8,0.18,0.28,0.38][band];
+      const end = start + duration;
+      const envelope = audioCtx.createGain();
+      const pan = audioCtx.createStereoPanner();
+      pan.pan.value = panForColumn(column);
+      const fade = audioCtx.createGain();
+      envelope.connect(fade).connect(pan).connect(filter);
+      envelope.gain.setValueAtTime(0,start);
+      envelope.gain.linearRampToValueAtTime([0.17,0.2,0.14,0.32,0.24,0.32][band],start+0.002);
+      envelope.gain.exponentialRampToValueAtTime(0.0001,end-0.005);
+      envelope.gain.linearRampToValueAtTime(0,end);
+      const voice = { fade, panner:pan, column, oscillators:new Set(), start, end };
+      voices.add(voice);
+      function trigger(source,shape) {
+        source.connect(shape).connect(envelope);
+        voice.oscillators.add(source);
+        source.onended = () => {
+          source.disconnect();
+          shape.disconnect();
+          voice.oscillators.delete(source);
+          if (voice.oscillators.size === 0) {
+            voices.delete(voice);
+            envelope.disconnect();
+            pan.disconnect();
+            fade.disconnect();
+          }
+        };
+        source.start(start);
+        source.stop(end);
+      }
+      if (band <= 3) {
+        if (!drumNoise) {
+          drumNoise = audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate);
+          const samples = drumNoise.getChannelData(0);
+          for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = drumNoise;
+        const tone = audioCtx.createBiquadFilter();
+        tone.type = band === 3 ? "bandpass" : "highpass";
+        tone.frequency.value = [7000,9000,4200,1900][band];
+        tone.Q.value = band === 2 ? 2 : 0.7;
+        trigger(noise,tone);
+      }
+      if (band >= 3) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        gain.gain.value = band === 3 ? 0.5 : 1;
+        osc.frequency.setValueAtTime([260,205,155][band-3],start);
+        osc.frequency.exponentialRampToValueAtTime([170,105,49][band-3],start+0.08);
+        trigger(osc,gain);
+      }
+    }
+
+    function playEvents(cells,now) {
+      if (instrument.value === "drums") {
+        const hits = new Map();
+        for (const index of cells) {
+          const band = drumRow(Math.floor(index/cols));
+          if (!hits.has(band)) hits.set(band,index);
+        }
+        // When voices are limited, prioritize the lower bands (kick first).
+        for (const [band,index] of [...hits].reverse().slice(0,voiceLimit())) {
+          playDrum(band,index % cols);
+          playedAt[index] = now;
+        }
+      } else if (instrument.value === "melody") {
+        const count = Math.min(voiceLimit(),cells.length);
+        for (let i=0; i<count; i++) {
+          const index = Math.floor(Math.random()*cells.length);
+          const k = cells[index];
+          const column = k % cols;
+          if (playNote(getNote(Math.floor(k / cols),column),column)) playedAt[k] = now;
+          cells[index] = cells[cells.length-1];
+          cells.pop();
+        }
+      } else if (cells.length) {
+        playHarmony(cells,now);
+      }
+    }
+
     function midiToFreq(note){return 440*Math.pow(2,(note-69)/12);}
 
     function pitchToColor(note){
@@ -669,7 +938,9 @@ body.immersive{background:#000;overflow:hidden}
     const waveforms = ["sine", "square", "triangle", "sawtooth"];
 
     function voiceLimit() {
-      return Math.min(16, Math.max(1, parseInt(byId("polyphony").value, 10) || 1));
+      if (instrument.value === "bass") return 1;
+      const minimum = instrument.value === "chords" ? structures[byId("chordType").value].length : 1;
+      return Math.min(16, Math.max(minimum, parseInt(byId("polyphony").value, 10) || 1));
     }
 
     function trimVoices(limit) {
@@ -694,7 +965,7 @@ body.immersive{background:#000;overflow:hidden}
       return position * Number(byId("panWidth").value) / 100;
     }
 
-    function playNote(note, column) {
+    function playNote(note, column, fromNote = null, glide = 0) {
       const layers = [];
       for (const type of waveforms) {
         const level = Number(byId(type + "Level").value) / 100;
@@ -731,7 +1002,10 @@ body.immersive{background:#000;overflow:hidden}
         const layerGain = audioCtx.createGain();
         layerGain.gain.value = layer.level;
         osc.type = layer.type;
-        osc.frequency.value = midiToFreq(note);
+        if (fromNote !== null && glide > 0) {
+          osc.frequency.setValueAtTime(midiToFreq(fromNote),start);
+          osc.frequency.exponentialRampToValueAtTime(midiToFreq(note),start + Math.min(glide,end-start));
+        } else osc.frequency.value = midiToFreq(note);
         osc.connect(layerGain).connect(envelope);
         voice.oscillators.add(osc);
         osc.onended = () => {
@@ -764,7 +1038,7 @@ body.immersive{background:#000;overflow:hidden}
         if (isAlive && !wasAlive) bornAt[k] = now;
         if (!isAlive && wasAlive) {
           diedAt[k] = now;
-          previousNotes[k] = getNote(r,c);
+          previousNotes[k] = mappedNote(r,c);
         }
         const shouldPlay = (playback === "birth" && isAlive && !wasAlive)
           || (playback === "death" && wasAlive && !isAlive)
@@ -772,16 +1046,7 @@ body.immersive{background:#000;overflow:hidden}
         if (shouldPlay) notesToPlay.push(k);
       }
 
-      const count = Math.min(voiceLimit(), notesToPlay.length);
-      for (let i=0;i<count;i++) {
-        const index = Math.floor(Math.random()*notesToPlay.length);
-        const k = notesToPlay[index];
-        const column = k % cols;
-        const note = getNote(Math.floor(k / cols),column);
-        if (playNote(note, column)) playedAt[k] = now;
-        notesToPlay[index] = notesToPlay[notesToPlay.length-1];
-        notesToPlay.pop();
-      }
+      playEvents(notesToPlay,now);
       grid = newGrid;
       generation++;
       drawGrid();
@@ -868,6 +1133,8 @@ body.immersive{background:#000;overflow:hidden}
 
     function stopPlayback() {
       generation = 0;
+      lastBass = null;
+      priorityCursor = -1;
       pausePlayback();
       clearTrails();
       drawGrid();
@@ -878,10 +1145,12 @@ body.immersive{background:#000;overflow:hidden}
     byId("stopBtn").onclick = stopPlayback;
     byId("clearBtn").onclick = () => {
       stopPlayback();
+      resetPointers();
       grid.forEach(row => row.fill(0));
       drawGrid();
     };
     byId("randomBtn").onclick = () => {
+      resetPointers();
       grid = grid.map(row => row.map(() => +(Math.random()<0.3)));
       generation = 0;
       clearTrails();
@@ -889,14 +1158,166 @@ body.immersive{background:#000;overflow:hidden}
       drawGrid();
     };
 
-    // A stroke always paints or always erases, even when it crosses itself.
-    let stroke = null;
+    // A slash marks the start of the next row in a pattern.
+    const patternGroups = [
+      ["Estáticos", [
+        ["Bloque","11/11"],
+        ["Colmena","0110/1001/0110"],
+        ["Pan","0110/1001/0101/0010"],
+        ["Bote","110/101/010"]
+      ]],
+      ["Osciladores", [
+        ["Blinker","111",2],
+        ["Toad","0111/1110",2],
+        ["Beacon","1100/1100/0011/0011",2],
+        ["Pulsar","0011100011100/0000000000000/1000010100001/1000010100001/1000010100001/0011100011100/0000000000000/0011100011100/1000010100001/1000010100001/1000010100001/0000000000000/0011100011100",3],
+        ["Pentadecathlon","0010000100/1101111011/0010000100",15]
+      ]],
+      ["Naves", [
+        ["Glider","010/001/111",4],
+        ["LWSS","01001/10000/10001/11110",4],
+        ["MWSS","000100/010001/100000/100001/111110",4],
+        ["HWSS","0001100/0100001/1000000/1000001/1111110",4]
+      ]],
+      ["Evolutivos", [
+        ["R-pentomino","011/110/010"],
+        ["Acorn","0100000/0001000/1100111"],
+        ["Diehard","00000010/11000000/01000111"]
+      ]]
+    ];
+    const strokes = new Map();
+    const patternDialog = byId("patternDialog");
+    const library = byId("library");
+    let draftPattern, activePattern = null, hoverCell = null;
+
+    function parsePattern(name, code, period) {
+      const lines = code.split("/");
+      const cells = [];
+      lines.forEach((line,y) => {
+        for (let x=0; x<line.length; x++) if (line[x] === "1") cells.push([x,y]);
+      });
+      return { name, period, cells, width: lines[0].length, height: lines.length };
+    }
+
+    function previewPattern(image, pattern) {
+      const brush = image.getContext("2d");
+      brush.clearRect(0,0,image.width,image.height);
+      const unit = Math.min(23, image.width / pattern.width, image.height / pattern.height);
+      const left = (image.width - unit * pattern.width) / 2;
+      const top = (image.height - unit * pattern.height) / 2;
+      brush.fillStyle = "#b9a6ff";
+      for (const [x,y] of pattern.cells) {
+        brush.fillRect(left + x*unit, top + y*unit, unit*0.86, unit*0.86);
+      }
+    }
+
+    function showDraft(pattern) {
+      draftPattern = pattern;
+      for (const button of library.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed",button.dataset.pattern === pattern.name);
+      }
+      byId("stampName").textContent = pattern.name;
+      const period = pattern.period ? " · Período " + pattern.period : "";
+      byId("stampInfo").textContent = pattern.width + " × " + pattern.height + period;
+      previewPattern(byId("stampPreview"),pattern);
+    }
+
+    for (const [category,entries] of patternGroups) {
+      const heading = document.createElement("h3");
+      heading.textContent = category;
+      const group = document.createElement("div");
+      group.className = "library";
+      library.append(heading,group);
+      for (const entry of entries) {
+        const pattern = parsePattern(...entry);
+        draftPattern ??= pattern;
+        const button = document.createElement("button");
+        button.dataset.pattern = pattern.name;
+        const image = document.createElement("canvas");
+        image.width = 96;
+        image.height = 84;
+        image.setAttribute("aria-hidden","true");
+        previewPattern(image,pattern);
+        button.append(image,pattern.name);
+        button.onclick = () => showDraft(pattern);
+        group.append(button);
+      }
+    }
+
+    byId("rotateStamp").onclick = () => {
+      const { width,height,cells } = draftPattern;
+      showDraft({ ...draftPattern, width:height, height:width,
+        cells:cells.map(([x,y]) => [height-1-y,x]) });
+    };
+    byId("mirrorStamp").onclick = () => {
+      const { width,cells } = draftPattern;
+      showDraft({ ...draftPattern, cells:cells.map(([x,y]) => [width-1-x,y]) });
+    };
+
+    function resetPointers() {
+      strokes.clear();
+      hoverCell = null;
+      drawGrid();
+    }
+
+    function openLibrary() {
+      resetPointers();
+      if (immersive()) setImmersiveControls(false);
+      showDraft(activePattern || draftPattern);
+      patternDialog.showModal();
+    }
+    byId("patternBtn").onclick = openLibrary;
+    byId("patternsFull").onclick = openLibrary;
+    byId("closeLibrary").onclick = () => patternDialog.close();
+    function selectTool(pattern) {
+      activePattern = pattern;
+      for (const id of ["patternBtn","patternsFull"]) {
+        byId(id).classList.toggle("active",!!pattern);
+        byId(id).textContent = pattern ? "Patrón ✓" : "Patrones";
+        byId(id).title = pattern ? pattern.name + " · Cambiar herramienta" : "Patrones de Conway";
+      }
+      inspecting = false;
+      updateGridInteraction();
+      resetPointers();
+      patternDialog.close();
+    }
+    byId("usePattern").onclick = () => selectTool(draftPattern);
+    byId("freeDraw").onclick = () => selectTool(null);
+
+    function stampCells(x,y,visit) {
+      const left = x - Math.floor(activePattern.width/2);
+      const top = y - Math.floor(activePattern.height/2);
+      for (const [dx,dy] of activePattern.cells) {
+        visit((left+dx+cols)%cols, (top+dy+rows)%rows);
+      }
+    }
+
+    function drawStamps() {
+      if (!activePattern || canInspect()) return;
+      ctx.fillStyle = "rgba(165,255,225,0.67)";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1;
+      function preview(x,y) {
+        const left = x * cellWidth, top = y * cellHeight;
+        ctx.fillRect(left,top,cellWidth,cellHeight);
+        ctx.strokeRect(left+0.5,top+0.5,cellWidth-1,cellHeight-1);
+        painted[y*cols+x] = -1;
+      }
+      if (hoverCell) stampCells(...hoverCell,preview);
+      for (const point of strokes.values()) stampCells(point.x,point.y,preview);
+    }
+
     function cell(e) {
       const box = canvas.getBoundingClientRect();
       return [Math.floor((e.clientX-box.left)*cols/box.width), Math.floor((e.clientY-box.top)*rows/box.height)];
     }
     function canInspect() {
       return inspecting && !immersive();
+    }
+    function setCell(x,y,value) {
+      const k = y*cols+x;
+      diedAt[k] = playedAt[k] = bornAt[k] = -Infinity;
+      grid[y][x] = value;
     }
 
     canvas.onpointerdown = e => {
@@ -906,40 +1327,63 @@ body.immersive{background:#000;overflow:hidden}
         canvas.focus({ preventScroll: true });
         return;
       }
-      if (stroke) return;
       const [x,y] = cell(e);
       if (grid[y]?.[x] == null) return;
       if (immersive()) setImmersiveControls(false);
       canvas.setPointerCapture(e.pointerId);
-      stroke = {id:e.pointerId,x,y,value:1-grid[y][x]};
-      paint(e);
+      hoverCell = null;
+      strokes.set(e.pointerId,{ x, y, value:1-grid[y][x] });
+      if (!activePattern) setCell(x,y,1-grid[y][x]);
+      drawGrid();
     };
-    function paint(e) {
-      if (e.pointerId !== stroke?.id) return;
+
+    function moveStroke(e) {
+      const point = strokes.get(e.pointerId);
       const [x,y] = cell(e);
       if (grid[y]?.[x] == null) return;
-      const dx=x-stroke.x, dy=y-stroke.y;
-      const steps = Math.max(1,Math.abs(dx),Math.abs(dy));
-      for (let i=1;i<=steps;i++) {
-        const r = stroke.y + Math.round(dy*i/steps);
-        const c = stroke.x + Math.round(dx*i/steps);
-        const k = r*cols+c;
-        diedAt[k] = playedAt[k] = bornAt[k] = -Infinity;
-        grid[r][c] = stroke.value;
+      if (!point) {
+        if (activePattern && e.pointerType === "mouse") {
+          hoverCell = [x,y];
+          requestRender();
+        }
+        return;
       }
-      Object.assign(stroke,{x,y});
+      if (!activePattern) {
+        const dx = x-point.x, dy = y-point.y;
+        const steps = Math.max(Math.abs(dx),Math.abs(dy));
+        for (let i=1; i<=steps; i++) {
+          setCell(point.x+Math.round(dx*i/steps),point.y+Math.round(dy*i/steps),point.value);
+        }
+      }
+      Object.assign(point,{x,y});
       drawGrid();
     }
     canvas.onpointermove = e => {
       if (canInspect()) inspect(...cell(e));
-      else paint(e);
+      else moveStroke(e);
     };
-    canvas.onlostpointercapture = e => { if (stroke?.id === e.pointerId) stroke=null; };
+    canvas.onpointerup = e => {
+      if (!strokes.has(e.pointerId)) return;
+      const [x,y] = cell(e);
+      if (activePattern && grid[y]?.[x] != null) stampCells(x,y,(c,r) => setCell(c,r,1));
+      else if (!activePattern) moveStroke(e);
+      strokes.delete(e.pointerId);
+      drawGrid();
+    };
+    canvas.onpointercancel = canvas.onlostpointercapture = e => {
+      if (strokes.delete(e.pointerId)) drawGrid();
+    };
+    canvas.onpointerleave = () => {
+      if (hoverCell) {
+        hoverCell = null;
+        requestRender();
+      }
+    };
 
     function describeCell() {
       if (!inspectedCell) return;
       const { x, y } = inspectedCell;
-      const note = getNote(y,x);
+      const note = mappedNote(y,x);
       const name = byId("root").options[note % 12].textContent;
       const octave = Math.floor(note / 12) - 1;
       const heading = direction(y,x);
@@ -951,7 +1395,13 @@ body.immersive{background:#000;overflow:hidden}
         recursive: "grado " + (recursiveDegree(y,x) % scales[byId("scaleSelect").value].length + 1),
         guitar: "cuerda " + (stringIndex(y) + 1) + " · traste " + x
       };
-      const message = name + octave + " · " + descriptions[byId("pitchMapping").value];
+      let message = name + octave + " · " + descriptions[byId("pitchMapping").value];
+      if (instrument.value === "drums") message = drumNames[drumRow(y)] + " · fila " + (y+1);
+      if (instrument.value === "chords") {
+        message = chordNotes(note).map(pitch =>
+          byId("root").options[pitch % 12].textContent + (Math.floor(pitch/12)-1)
+        ).join(" · ");
+      }
       const output = byId("cellInfo");
       if (output.textContent !== message) output.textContent = message;
     }
@@ -981,7 +1431,7 @@ body.immersive{background:#000;overflow:hidden}
 
     byId("inspectBtn").onclick = () => {
       inspecting = !inspecting;
-      stroke = null;
+      resetPointers();
       updateGridInteraction();
       drawGrid();
     };
@@ -1049,7 +1499,7 @@ body.immersive{background:#000;overflow:hidden}
     );
 
     function setImmersive(enabled) {
-      stroke = null;
+      resetPointers();
       closeSheet();
       document.body.classList.toggle("immersive", enabled);
       setImmersiveControls(true);
@@ -1075,6 +1525,7 @@ body.immersive{background:#000;overflow:hidden}
       if (!document.fullscreenElement && immersive()) setImmersive(false);
     });
     document.addEventListener("keydown", e => {
+      if (patternDialog.open) return;
       if (e.key === "Escape") {
         if (immersive()) exitImmersive();
         else closeSheet();
@@ -1083,6 +1534,55 @@ body.immersive{background:#000;overflow:hidden}
     for (const event of ["pointerdown","pointermove","input","focusin"]) {
       byId("dock").addEventListener(event, () => { if (immersive()) setImmersiveControls(true); });
     }
+
+    const bandLabels = byId("drumBands");
+    drumNames.forEach((name,i) => {
+      const label = document.createElement("span");
+      label.style.setProperty("--band",pitchToColor(drumNotes[i]));
+      label.textContent = (i*5+1) + "–" + (i*5+5) + " · " + name;
+      bandLabels.append(label);
+    });
+
+    function updateInstrument() {
+      const mode = instrument.value;
+      const percussion = mode === "drums";
+      const bass = mode === "bass";
+      trimVoices(0);
+      lastBass = null;
+      priorityCursor = -1;
+      for (const field of document.querySelectorAll("[data-for]")) {
+        field.hidden = !field.dataset.for.split(" ").includes(mode);
+      }
+      for (const id of ["root","scaleSelect","pitchMapping","duration"]) {
+        byId(id).closest("label").hidden = percussion;
+      }
+      for (const id of ["low","high"]) byId(id).closest("label").hidden = percussion || bass;
+      byId("mappingHint").hidden = percussion;
+      byId("polyphony").closest("label").hidden = bass;
+      const size = structures[byId("chordType").value].length;
+      const inversion = byId("inversion");
+      for (const option of inversion.options) option.disabled = +option.value >= size;
+      if (+inversion.value >= size) inversion.value = "0";
+      byId("polyphony").min = mode === "chords" ? size : 1;
+      byId("polyphony").parentElement.firstChild.textContent = "Polifonía (" + byId("polyphony").min + "–16 voces)";
+      if (mode === "chords") byId("polyphony").value = voiceLimit();
+      for (const id of ["preset","attack","release","decay"]) {
+        byId(id).closest("label").hidden = percussion;
+      }
+      byId("sound").querySelector("fieldset").hidden = percussion;
+      const hint = {
+        melody:"",
+        bass:"Una sola nota por paso. La prioridad elige qué célula suena.",
+        chords:"Los acordes usan grados de la escala. La polifonía limita cuántos acordes completos caben en cada paso.",
+        drums:"Cada franja dispara un golpe por paso. Si faltan voces, tienen prioridad las filas inferiores."
+      }[mode];
+      byId("instrumentHint").textContent = hint;
+      clearTrails();
+      refreshVisuals();
+    }
+
+    instrument.onchange = updateInstrument;
+    for (const id of ["inversion","chordType","bassOctave","priority"]) byId(id).onchange = updateInstrument;
 
     function updateMapping(e) {
       if (+byId("low").value > +byId("high").value) {
@@ -1108,6 +1608,7 @@ body.immersive{background:#000;overflow:hidden}
       };
       input.oninput();
     }
+    slider("glide","glideOut",v=>v+" ms");
     slider("duration","lengthOut",v=>v+" ms");
     slider("gainControl","gainOut",v=>Math.round(v*100)+" %",masterGain?.gain);
     slider("filterControl","filterOut",v=>v+" Hz",filter?.frequency);
@@ -1253,7 +1754,8 @@ body.immersive{background:#000;overflow:hidden}
     for (const id of visualSettings) slider(id,id+"Out",showPercent);
     function updateSummary() {
       const name = id => byId(id).selectedOptions[0].textContent;
-      byId("summary").textContent = name("root") + " " + name("scaleSelect") + " · " + currentBpm() + " BPM · " + name("division");
+      const key = instrument.value === "drums" ? "" : name("root") + " " + name("scaleSelect") + " · ";
+      byId("summary").textContent = name("instrument") + " · " + key + currentBpm() + " BPM · " + name("division");
     }
     function restoreSettings() {
       byId("motion").checked = !reducedMotion.matches;
@@ -1288,6 +1790,7 @@ body.immersive{background:#000;overflow:hidden}
       try { localStorage.setItem(preferencesKey,JSON.stringify(settings)); } catch {}
     }
     restoreSettings();
+    updateInstrument();
     updateSummary();
     byId("visual").addEventListener("input",refreshVisuals);
     byId("visual").addEventListener("change",refreshVisuals);
