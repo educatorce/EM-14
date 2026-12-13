@@ -58,7 +58,14 @@
   }
   set("pitchMapping","xy");
   set("root",0);
-  const initial = JSON.stringify(grid);
+  byId("clearBtn").click();
+  grid[5][5] = 1;
+  await startPlayback();
+  byId("stopBtn").click();
+  check(!grid.flat().some(Boolean), "Stop restored an extinct cell");
+  check(!running && timer === null && generation === 0, "Stop did not reset transport");
+
+  byId("randomBtn").click();
   await startPlayback(true);
   check(generation === 1 && !running && timer === null,"Single step");
   await startPlayback();
@@ -66,8 +73,12 @@
   const paused = generation;
   await wait(300);
   check(generation === paused && paused === 2,"Pause");
-  stopPlayback();
-  check(generation === 0 && JSON.stringify(grid) === initial,"Restore");
+  grid[0][0] = 1 - grid[0][0];
+  const stoppedGrid = JSON.stringify(grid);
+  byId("stopBtn").click();
+  byId("stopBtn").click();
+  check(generation === 0 && JSON.stringify(grid) === stoppedGrid, "Stop changed the paused grid");
+  check(byId("playText").textContent === "Iniciar", "Stop left playback paused");
   const musicalState = () => JSON.stringify([
     grid, generation, ...["bpm", "division", "root", "scaleSelect", "low", "high", "duration"]
       .map(id => byId(id).value)
@@ -91,7 +102,7 @@
   check(byId("cellInfo").textContent.endsWith(getNeighbors(y,x) + " vecinos"), "Inspect context");
   canvas.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight"}));
   check(inspectedCell.x === x+1, "Keyboard inspection");
-  check(JSON.stringify(grid) === initial, "Inspect altered the pattern");
+  check(JSON.stringify(grid) === stoppedGrid, "Inspect altered the pattern");
   byId("inspectBtn").click();
   set("pitchMapping","xy");
 
