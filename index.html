@@ -215,6 +215,13 @@ body.immersive{background:#000;overflow:hidden}
   .actions{gap:0}
   .actions button svg{display:none}
 }
+#chordStatus{display:block;font-size:14px;color:#a1ebd9;line-height:1.45;margin:0 0 7px}
+.immersive #chordStatus{position:fixed;top:max(64px,calc(env(safe-area-inset-top) + 62px));left:50%;transform:translateX(-50%);background:#101015de;padding:4px 10px;border-radius:9px;pointer-events:none;white-space:nowrap;z-index:2}
+#music [data-for="chords"] .row{flex-wrap:wrap}
+@media(orientation:landscape) and (max-height:540px){
+  body:not(.immersive) #chordStatus{position:fixed;right:env(safe-area-inset-right);top:calc(50dvh - 20px);width:var(--side);text-align:center;font-size:12px}
+}
+@media(max-height:345px) and (orientation:landscape){body:not(.immersive) #chordStatus{top:56px}}
 </style>
 </head>
 <body>
@@ -231,6 +238,7 @@ body.immersive{background:#000;overflow:hidden}
 <div class="workspace">
 <section aria-label="Secuenciador">
   <div id="summary"></div>
+  <output id="chordStatus" hidden></output>
   <div class="row stats"><span id="state">En espera</span><span id="population"></span><span id="generation"></span></div>
   <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar." aria-describedby="cellInfo"></canvas>
 
@@ -259,6 +267,25 @@ body.immersive{background:#000;overflow:hidden}
         <option value="bass">Bajo</option>
         <option value="drums">Percusión</option>
       </select></label>
+      <label class="wide" data-for="chords">Asignar acordes<select id="harmonyMode">
+        <option value="regions">Regiones armónicas</option>
+        <option value="center">Centro de gravedad</option>
+        <option value="density">Densidad de población</option>
+        <option value="activity">Actividad celular</option>
+        <option value="cell">Por célula</option>
+      </select></label>
+      <label data-for="chords">Ritmo armónico<select id="harmonicRhythm">
+        <option value="1">Cada generación</option>
+        <option value="2">Cada 2 generaciones</option>
+        <option value="4" selected>Cada 4 generaciones</option>
+        <option value="8">Cada 8 generaciones</option>
+        <option value="16">Cada 16 generaciones</option>
+        <option value="change">Al cambiar de grado</option>
+      </select></label>
+      <label data-for="chords">Octava de la tónica<select id="chordOctave">
+        <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
+      </select></label>
+      <label class="wide" data-for="chords">Células por grado<input type="number" id="densityStep" min="1" max="900" value="5"></label>
       <label data-for="chords">Estructura<select id="chordType">
         <option value="triad">Tríada</option><option value="fifth">Quinta</option>
         <option value="seventh">Séptima</option><option value="ninth">Novena</option>
@@ -671,6 +698,14 @@ body.immersive{background:#000;overflow:hidden}
           ctx.fillRect(0, i*5*cellHeight, Math.max(2,cellWidth*0.14), 5*cellHeight);
         }
       }
+      if (instrument.value === "chords" && ["regions","center"].includes(harmonyMode.value)) {
+        for (let c=0; c<cols; c++) {
+          if (c && regionAt(c) !== regionAt(c-1)) {
+            ctx.fillStyle = "#68687f";
+            ctx.fillRect(c * cellWidth,0,1,canvas.height);
+          }
+        }
+      }
       drawStamps();
       if (cachedPopulation !== population) {
         cachedPopulation = population;
@@ -783,11 +818,6 @@ body.immersive{background:#000;overflow:hidden}
         while (bottom <= notes[notes.length-1]) bottom += 12;
         notes.push(bottom);
       }
-      const floor = (Number(byId("low").value)+1)*12;
-      const ceiling = (Number(byId("high").value)+2)*12 - 1;
-      while (notes[notes.length-1] > ceiling && notes[0]-12 >= floor) {
-        for (let i=0; i<notes.length; i++) notes[i] -= 12;
-      }
       while (notes[notes.length-1] > 119) {
         for (let i=0; i<notes.length; i++) notes[i] -= 12;
       }
@@ -796,6 +826,7 @@ body.immersive{background:#000;overflow:hidden}
 
     function mappedNote(r,c) {
       if (instrument.value === "drums") return drumNotes[drumRow(r)];
+      if (instrument.value === "chords" && harmonyMode.value === "regions") return degreeBase(regionAt(c));
       const note = getNote(r,c);
       if (instrument.value === "bass") return (Number(byId("bassOctave").value)+1)*12 + note%12;
       return note;
@@ -818,27 +849,137 @@ body.immersive{background:#000;overflow:hidden}
       return events;
     }
 
-    function playHarmony(cells,now) {
-      let remaining = voiceLimit();
-      for (const event of prioritize(cells)) {
-        if (instrument.value === "bass") {
-          const glide = Number(byId("glide").value)/1000;
-          if (playNote(event.note,event.column,lastBass,glide)) {
-            lastBass = event.note;
-            playedAt[event.index] = now;
+    const harmonyMode = byId("harmonyMode");
+    const chordStatus = byId("chordStatus");
+    let lastDegree = null;
+    let harmonyStart = 0;
+    let currentChord = null;
+
+    function resetHarmony() {
+      lastDegree = null;
+      harmonyStart = generation;
+      currentChord = null;
+      chordStatus.textContent = "Acorde · —";
+      if (instrument.value === "chords") trimVoices(0);
+    }
+
+    function harmonicScale() {
+      return scales[byId("scaleSelect").value];
+    }
+
+    function regionAt(column) {
+      return Math.floor(column * harmonicScale().length / cols);
+    }
+
+    function degreeBase(degree) {
+      return (Number(byId("chordOctave").value)+1)*12 + Number(byId("root").value) + harmonicScale()[degree];
+    }
+
+    function pitchName(pitch) {
+      return byId("root").options[pitch % 12].textContent;
+    }
+
+    function chordLabel(degree) {
+      const base = degreeBase(degree);
+      const scale = harmonicScale();
+      const roman = ["I","II","III","IV","V","VI","VII"][degree];
+      const interval = step => scale[(degree+step)%scale.length] + 12*Math.floor((degree+step)/scale.length) - scale[degree];
+      const minor = interval(2) === 3;
+      const diminished = minor && interval(4) === 6;
+      const augmented = interval(2) === 4 && interval(4) === 8;
+      const type = byId("chordType").value;
+      let symbol = "";
+      let numeral = roman;
+      if (scale.length === 7) {
+        if (type === "fifth") symbol = interval(4) === 6 ? "♭5" : interval(4) === 8 ? "♯5" : "5";
+        else if (type.startsWith("sus")) symbol = type;
+        else {
+          numeral = minor ? roman.toLowerCase() : roman;
+          if (diminished) numeral += "°";
+          if (augmented) numeral += "+";
+          symbol = diminished ? "°" : augmented ? "+" : minor ? "m" : "";
+          if (type === "seventh" || type === "ninth") {
+            if (diminished && interval(6) === 10) symbol = "ø";
+            if (interval(6) === 11) symbol += "maj";
+            symbol += type === "seventh" ? "7" : "9";
           }
-          priorityCursor = event.index;
-          return;
         }
-        const chord = chordNotes(event.note);
-        if (chord.length > remaining) break;
-        for (const pitch of chord) {
-          if (playNote(pitch,event.column)) playedAt[event.index] = now;
-        }
-        remaining -= chord.length;
-        priorityCursor = event.index;
-        if (remaining < chord.length) break;
       }
+      return numeral + " · " + pitchName(base) + symbol;
+    }
+
+    function gridStats(board) {
+      let population = 0, sum = 0, balance = 0;
+      for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
+        population += board[r][c];
+        sum += board[r][c]*c;
+        balance += board[r][c] - grid[r][c];
+      }
+      return { population, center:population ? sum/population : 0, balance };
+    }
+
+    function populationDegree(stats) {
+      const { population, center, balance } = stats;
+      if (!population) return null;
+      const count = harmonicScale().length;
+      if (harmonyMode.value === "center") return regionAt(Math.floor(center+0.5));
+      if (harmonyMode.value === "density") {
+        const step = Math.max(1,Math.trunc(Number(byId("densityStep").value)) || 5);
+        return Math.floor((population-1)/step)%count;
+      }
+      // Stable, growing and declining populations select tonic, subdominant and dominant families.
+      const families = count === 7 ? [[0,2,5],[1,3],[4,6]] : [[0,2],[1,3],[4]];
+      const family = families[balance === 0 ? 0 : balance > 0 ? 1 : 2];
+      return family[(population-1)%family.length];
+    }
+
+    function chooseHarmony(cells, board) {
+      const mode = harmonyMode.value;
+      if (mode === "cell") {
+        const event = prioritize(cells)[0];
+        const offset = (event.note-Number(byId("root").value)+12)%12;
+        return { degree:harmonicScale().indexOf(offset), column:event.column, indices:[event.index] };
+      }
+      if (mode === "regions") {
+        const counts = Array(harmonicScale().length).fill(0);
+        for (const k of cells) counts[regionAt(k%cols)]++;
+        const max = Math.max(...counts);
+        const degree = counts[lastDegree] === max ? lastDegree : counts.indexOf(max);
+        const indices = cells.filter(k => regionAt(k%cols) === degree);
+        const column = indices.reduce((sum,k) => sum + k%cols,0)/indices.length;
+        return { degree, column, indices };
+      }
+      const stats = gridStats(board);
+      const degree = populationDegree(stats);
+      if (degree === null) return null;
+      return { degree, column:stats.center, indices:cells };
+    }
+
+    function playHarmony(cells,now,board) {
+      if (instrument.value === "bass") {
+        const event = prioritize(cells)[0];
+        const glide = Number(byId("glide").value)/1000;
+        if (playNote(event.note,event.column,lastBass,glide)) {
+          lastBass = event.note;
+          playedAt[event.index] = now;
+        }
+        priorityCursor = event.index;
+        return;
+      }
+      const rhythm = byId("harmonicRhythm").value;
+      if (rhythm !== "change" && (generation-harmonyStart)%Number(rhythm) !== 0) return;
+      const choice = chooseHarmony(cells,board);
+      if (!choice) return;
+      const {degree,column,indices} = choice;
+      if (harmonyMode.value === "cell") priorityCursor = indices[0];
+      if (rhythm === "change" && degree === lastDegree) return;
+      const pitches = chordNotes(degreeBase(degree));
+      const voice = playPitches(pitches,column);
+      if (!voice) return;
+      lastDegree = degree;
+      currentChord = voice;
+      chordStatus.textContent = chordLabel(degree) + " · " + pitches.map(pitchName).join(" – ");
+      for (const k of indices) playedAt[k] = now;
     }
 
     // A single reusable noise recording supplies the hats, cymbal and snare.
@@ -900,7 +1041,7 @@ body.immersive{background:#000;overflow:hidden}
       }
     }
 
-    function playEvents(cells,now) {
+    function playEvents(cells,now,board = grid) {
       if (instrument.value === "drums") {
         const hits = new Map();
         for (const index of cells) {
@@ -923,7 +1064,7 @@ body.immersive{background:#000;overflow:hidden}
           cells.pop();
         }
       } else if (cells.length) {
-        playHarmony(cells,now);
+        playHarmony(cells,now,board);
       }
     }
 
@@ -938,9 +1079,8 @@ body.immersive{background:#000;overflow:hidden}
     const waveforms = ["sine", "square", "triangle", "sawtooth"];
 
     function voiceLimit() {
-      if (instrument.value === "bass") return 1;
-      const minimum = instrument.value === "chords" ? structures[byId("chordType").value].length : 1;
-      return Math.min(16, Math.max(minimum, parseInt(byId("polyphony").value, 10) || 1));
+      if (instrument.value === "bass" || instrument.value === "chords") return 1;
+      return Math.min(16, Math.max(1, parseInt(byId("polyphony").value, 10) || 1));
     }
 
     function trimVoices(limit) {
@@ -966,6 +1106,11 @@ body.immersive{background:#000;overflow:hidden}
     }
 
     function playNote(note, column, fromNote = null, glide = 0) {
+      return playPitches([note],column,fromNote,glide);
+    }
+
+    // One shared envelope, fade and start time for all pitches of the chord.
+    function playPitches(pitches, column, fromNote = null, glide = 0) {
       const layers = [];
       for (const type of waveforms) {
         const level = Number(byId(type + "Level").value) / 100;
@@ -979,7 +1124,7 @@ body.immersive{background:#000;overflow:hidden}
       const heldUntil = peak + Number(byId("duration").value) / 1000;
       const end = heldUntil + Number(byId("release").value) / 1000;
       const power = layers.reduce((sum, layer) => sum + layer.level ** 2, 0);
-      const level = 0.2 / Math.max(1, Math.sqrt(power));
+      const level = 0.2 / (Math.max(1, Math.sqrt(power)) * Math.sqrt(pitches.length));
       const envelope = audioCtx.createGain();
       envelope.gain.setValueAtTime(0, start);
       envelope.gain.linearRampToValueAtTime(level, peak);
@@ -997,7 +1142,7 @@ body.immersive{background:#000;overflow:hidden}
         fade, panner, column, oscillators: new Set(), start, end
       };
       voices.add(voice);
-      for (const layer of layers) {
+      for (const note of pitches) for (const layer of layers) {
         const osc = audioCtx.createOscillator();
         const layerGain = audioCtx.createGain();
         layerGain.gain.value = layer.level;
@@ -1014,6 +1159,10 @@ body.immersive{background:#000;overflow:hidden}
           voice.oscillators.delete(osc);
           if (!voice.oscillators.size) {
             voices.delete(voice);
+            if (voice === currentChord) {
+              currentChord = null;
+              chordStatus.textContent = "Acorde · —";
+            }
             envelope.disconnect();
             fade.disconnect();
             panner.disconnect();
@@ -1022,7 +1171,7 @@ body.immersive{background:#000;overflow:hidden}
         osc.start(start);
         osc.stop(end);
       }
-      return true;
+      return voice;
     }
 
     function advance() {
@@ -1046,7 +1195,8 @@ body.immersive{background:#000;overflow:hidden}
         if (shouldPlay) notesToPlay.push(k);
       }
 
-      playEvents(notesToPlay,now);
+      playEvents(notesToPlay,now,newGrid);
+      if (instrument.value === "chords" && !newGrid.some(row => row.includes(1))) lastDegree = null;
       grid = newGrid;
       generation++;
       drawGrid();
@@ -1124,6 +1274,7 @@ body.immersive{background:#000;overflow:hidden}
     function pausePlayback() {
       ++playbackId;
       running = false;
+      resetHarmony();
       trimVoices(0);
       resetDelay();
       clearTimeout(timer);
@@ -1153,6 +1304,7 @@ body.immersive{background:#000;overflow:hidden}
       resetPointers();
       grid = grid.map(row => row.map(() => +(Math.random()<0.3)));
       generation = 0;
+      resetHarmony();
       clearTrails();
       transport();
       drawGrid();
@@ -1403,9 +1555,18 @@ body.immersive{background:#000;overflow:hidden}
       let message = name + octave + " · " + descriptions[byId("pitchMapping").value];
       if (instrument.value === "drums") message = drumNames[drumRow(y)] + " · fila " + (y+1);
       if (instrument.value === "chords") {
-        message = chordNotes(note).map(pitch =>
-          byId("root").options[pitch % 12].textContent + (Math.floor(pitch/12)-1)
-        ).join(" · ");
+        let degree;
+        if (harmonyMode.value === "cell") {
+          degree = harmonicScale().indexOf((note - Number(byId("root").value) + 12) % 12);
+        } else if (harmonyMode.value === "regions") {
+          degree = regionAt(x);
+        } else if (harmonyMode.value === "activity") {
+          degree = populationDegree(gridStats(nextGen()));
+        } else {
+          degree = populationDegree(gridStats(grid));
+        }
+        message = degree === null ? "Sin población" :
+          chordLabel(degree) + " · " + chordNotes(degreeBase(degree)).map(pitchName).join(" – ");
       }
       const output = byId("cellInfo");
       if (output.textContent !== message) output.textContent = message;
@@ -1552,6 +1713,10 @@ body.immersive{background:#000;overflow:hidden}
       const mode = instrument.value;
       const percussion = mode === "drums";
       const bass = mode === "bass";
+      const chords = mode === "chords";
+      const cellMode = harmonyMode.value === "cell";
+      resetHarmony();
+      chordStatus.hidden = !chords;
       trimVoices(0);
       lastBass = null;
       priorityCursor = -1;
@@ -1561,24 +1726,34 @@ body.immersive{background:#000;overflow:hidden}
       for (const id of ["root","scaleSelect","pitchMapping","duration"]) {
         byId(id).closest("label").hidden = percussion;
       }
-      for (const id of ["low","high"]) byId(id).closest("label").hidden = percussion || bass;
-      byId("mappingHint").hidden = percussion;
-      byId("polyphony").closest("label").hidden = bass;
+      byId("priority").closest("label").hidden = !bass && !(chords && cellMode);
+      byId("densityStep").closest("label").hidden = !chords || harmonyMode.value !== "density";
+      for (const id of ["low","high"]) byId(id).closest("label").hidden = percussion || bass || chords;
+      byId("pitchMapping").closest("label").hidden = percussion || (chords && !cellMode);
+      byId("mappingHint").hidden = percussion || (chords && !cellMode);
+      byId("polyphony").closest("label").hidden = bass || chords;
       const size = structures[byId("chordType").value].length;
       const inversion = byId("inversion");
       for (const option of inversion.options) option.disabled = +option.value >= size;
       if (+inversion.value >= size) inversion.value = "0";
-      byId("polyphony").min = mode === "chords" ? size : 1;
-      byId("polyphony").parentElement.firstChild.textContent = "Polifonía (" + byId("polyphony").min + "–16 voces)";
-      if (mode === "chords") byId("polyphony").value = voiceLimit();
       for (const id of ["preset","attack","release","decay"]) {
         byId(id).closest("label").hidden = percussion;
       }
       byId("sound").querySelector("fieldset").hidden = percussion;
+      const harmonicHints = {
+        regions:"Gana la franja con más eventos. En empate se conserva el grado anterior si está entre los ganadores y luego se prioriza la izquierda.",
+        center:"La posición horizontal media de todas las células vivas elige el grado.",
+        density:"La cantidad de células vivas determina el grado. Al terminar la escala se vuelve al primero.",
+        activity:"La población estable elige I, III o VI. Si crece, II o IV. Si disminuye, V o VII. La cantidad de células decide dentro del grupo.",
+        cell:"La prioridad elige una sola célula y su nota determina el grado."
+      };
+      if (harmonicScale().length === 5) {
+        harmonicHints.activity = "Población estable: I o III. Crecimiento: II o IV. Descenso: V.";
+      }
       const hint = {
         melody:"",
         bass:"Una sola nota por paso. La prioridad elige qué célula suena.",
-        chords:"Los acordes usan grados de la escala. La polifonía limita cuántos acordes completos caben en cada paso.",
+        chords:harmonicHints[harmonyMode.value],
         drums:"Cada franja dispara un golpe por paso. Si faltan voces, tienen prioridad las filas inferiores."
       }[mode];
       byId("instrumentHint").textContent = hint;
@@ -1587,9 +1762,17 @@ body.immersive{background:#000;overflow:hidden}
     }
 
     instrument.onchange = updateInstrument;
-    for (const id of ["inversion","chordType","bassOctave","priority"]) byId(id).onchange = updateInstrument;
+    for (const id of ["inversion","chordType","bassOctave","priority","harmonyMode","chordOctave","harmonicRhythm"]) {
+      byId(id).onchange = updateInstrument;
+    }
+    byId("densityStep").onchange = e => {
+      e.target.value = Math.min(total, Math.max(1,Math.trunc(Number(e.target.value)) || 5));
+      updateInstrument();
+    };
+    byId("playbackPolicy").onchange = resetHarmony;
 
     function updateMapping(e) {
+      if (instrument.value === "chords") updateInstrument();
       if (+byId("low").value > +byId("high").value) {
         byId(e.target.id === "low" ? "high" : "low").value = e.target.value;
       }
