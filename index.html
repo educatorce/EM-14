@@ -159,13 +159,15 @@ canvas.inspecting{cursor:cell}
 body.immersive{background:#000;overflow:hidden}
 .immersive main{padding:0}
 .immersive header,.immersive aside,.immersive .stats,.immersive .actions,.immersive #summary,.immersive #audioStatus,.immersive #cellInfo{display:none}
-.immersive section{position:fixed;inset:0;margin:auto;padding:0;width:100%;display:grid;place-items:center}
-.immersive section canvas{width:min(100vw,100dvh);background:#000;outline:none;cursor:pointer}
+.immersive section{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%}
+.immersive section canvas{width:100%;height:100%;margin:0;aspect-ratio:auto;border-radius:0;background:#000;outline:none}
+#immersiveControls{display:none}
+.immersive #immersiveControls{display:flex;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:5;background:#191920eb}
+.immersive #immersiveControls[aria-expanded=true]{border-color:var(--accent)}
 .immersive #dock{width:100%;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom));background:#101015e8}
 #exitBtn{display:none}
 .immersive #exitBtn{display:flex;flex:0 0 44px}
 .immersive.controls-off #dock{display:none}
-.immersive.controls-off canvas{cursor:none}
 @media(max-width:380px){.immersive nav button{padding:0 4px;font-size:12px}}
 </style>
 </head>
@@ -284,6 +286,7 @@ body.immersive{background:#000;overflow:hidden}
 </aside>
 </div>
 </main>
+<button id="immersiveControls" aria-controls="dock" aria-expanded="false">Controles</button>
 <div id="dock"><div class="dock-body">
   <nav aria-label="Reproducción">
     <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
@@ -297,7 +300,7 @@ body.immersive{background:#000;overflow:hidden}
     const canvas = document.getElementById("grid");
     const ctx = canvas.getContext("2d");
     const rows = 30, cols = 30;
-    let cellSize;
+    let cellWidth, cellHeight;
     let grid = Array.from({length: rows}, () => Array(cols).fill(0));
     const byId = id => document.getElementById(id);
     let running = false;
@@ -325,13 +328,17 @@ body.immersive{background:#000;overflow:hidden}
     const mobile = matchMedia("(max-width:790px), (orientation:landscape) and (max-height:540px)");
 
     function resizeCanvas() {
-      const pixels = canvas.clientWidth * Math.min(pixelLimit, devicePixelRatio);
-      const size = Math.max(cols, Math.round(pixels / cols) * cols);
-      if (size === canvas.width && cellSize) return;
+      const { clientWidth, clientHeight } = canvas;
+      const ratio = Math.min(pixelLimit, devicePixelRatio, 2400 / Math.max(clientWidth, clientHeight, 1));
+      const width = Math.max(cols, Math.round(clientWidth * ratio / cols) * cols);
+      const height = Math.max(rows, Math.round(clientHeight * ratio / rows) * rows);
+      if (width === canvas.width && height === canvas.height && cellWidth) return;
       sprites.clear();
       painted.fill(-1);
-      canvas.width = canvas.height = size;
-      cellSize = size / cols;
+      canvas.width = width;
+      canvas.height = height;
+      cellWidth = width / cols;
+      cellHeight = height / rows;
       drawGrid();
     }
 
@@ -471,7 +478,7 @@ body.immersive{background:#000;overflow:hidden}
     let cachedPopulation = -1, cachedGeneration = -1;
     function drawGrid() {
       notesDirty = true;
-      if (inspecting) describeCell();
+      if (canInspect()) describeCell();
       requestRender();
     }
 
@@ -495,22 +502,27 @@ body.immersive{background:#000;overflow:hidden}
       const key = (note + 1) * 32 + flash * 2 + Number(selected);
       if (sprites.has(key)) return sprites.get(key);
       const image = document.createElement("canvas");
-      image.width = image.height = cellSize;
+      image.width = cellWidth;
+      image.height = cellHeight;
       const brush = image.getContext("2d");
-      const margin = Number(byId("spacing").value) / 100;
-      const size = cellSize * (1 - margin) * Number(byId("size").value) / 100;
-      const offset = (cellSize - size) / 2;
-      const radius = { square: 0, rounded: size * 0.23, circle: size / 2 }[byId("shape").value];
+      const scale = (1 - Number(byId("spacing").value) / 100) * Number(byId("size").value) / 100;
+      const shape = byId("shape").value;
+      const shortest = Math.min(cellWidth, cellHeight);
+      const width = (shape === "circle" ? shortest : cellWidth) * scale;
+      const height = (shape === "circle" ? shortest : cellHeight) * scale;
+      const x = (cellWidth - width) / 2;
+      const y = (cellHeight - height) / 2;
+      const radius = Math.min(width, height) * ({ square: 0, rounded: 0.23, circle: 0.5 }[shape]);
       const glow = Number(byId("glow").value) / 100;
       brush.fillStyle = note < 0 ? "#22222e" : pitchToColor(note);
       if (note >= 0) brush.globalAlpha = 0.68 + 0.32 * glow;
       if (note >= 0 && glow > 0) {
         brush.shadowColor = brush.fillStyle;
-        brush.shadowBlur = cellSize * glow * 0.55;
+        brush.shadowBlur = shortest * glow * 0.55;
       }
       brush.beginPath();
-      if (brush.roundRect) brush.roundRect(offset, offset, size, size, radius);
-      else brush.rect(offset, offset, size, size);
+      if (brush.roundRect) brush.roundRect(x, y, width, height, radius);
+      else brush.rect(x, y, width, height);
       brush.fill();
       brush.shadowBlur = 0;
       brush.globalAlpha = 1;
@@ -520,8 +532,8 @@ body.immersive{background:#000;overflow:hidden}
       }
       if (selected) {
         brush.strokeStyle = "white";
-        brush.lineWidth = Math.max(1,cellSize / 9);
-        brush.strokeRect(1,1,cellSize-2,cellSize-2);
+        brush.lineWidth = Math.max(1, shortest / 9);
+        brush.strokeRect(1, 1, cellWidth - 2, cellHeight - 2);
       }
       sprites.set(key,image);
       return image;
@@ -538,7 +550,7 @@ body.immersive{background:#000;overflow:hidden}
       frameTime = time;
       const motion = byId("motion").checked;
       const persistence = Number(byId("trail").value) * 10;
-      const showGrid = byId("showGrid").checked && !immersive();
+      const showGrid = byId("showGrid").checked;
       let population = 0;
       let moving = false;
       for (let r=0; r<rows; r++) for (let c=0; c<cols; c++) {
@@ -553,12 +565,12 @@ body.immersive{background:#000;overflow:hidden}
         if (flash || (opacity && !live)) moving = true;
         if (live && notesDirty) previousNotes[k] = getNote(r,c);
         const note = opacity ? previousNotes[k] % 12 : -1;
-        const selected = inspecting && inspectedCell?.x === c && inspectedCell.y === r && !immersive();
+        const selected = canInspect() && inspectedCell?.x === c && inspectedCell.y === r;
         const key = ((note+1)*16 + flash)*32 + opacity*2 + Number(selected);
         if (painted[k] === key) continue;
         painted[k] = key;
-        const x = c*cellSize, y = r*cellSize;
-        ctx.clearRect(x,y,cellSize,cellSize);
+        const x = c * cellWidth, y = r * cellHeight;
+        ctx.clearRect(x, y, cellWidth, cellHeight);
         if (note >= 0 || showGrid || selected) {
           ctx.globalAlpha = selected || note < 0 ? 1 : opacity / 12;
           ctx.drawImage(tile(note,flash,selected),x,y);
@@ -883,10 +895,13 @@ body.immersive{background:#000;overflow:hidden}
       const box = canvas.getBoundingClientRect();
       return [Math.floor((e.clientX-box.left)*cols/box.width), Math.floor((e.clientY-box.top)*rows/box.height)];
     }
+    function canInspect() {
+      return inspecting && !immersive();
+    }
+
     canvas.onpointerdown = e => {
-      if (immersive()) return;
       if (e.button !== 0) return;
-      if (inspecting) {
+      if (canInspect()) {
         inspect(...cell(e));
         canvas.focus({ preventScroll: true });
         return;
@@ -894,6 +909,7 @@ body.immersive{background:#000;overflow:hidden}
       if (stroke) return;
       const [x,y] = cell(e);
       if (grid[y]?.[x] == null) return;
+      if (immersive()) setImmersiveControls(false);
       canvas.setPointerCapture(e.pointerId);
       stroke = {id:e.pointerId,x,y,value:1-grid[y][x]};
       paint(e);
@@ -915,14 +931,13 @@ body.immersive{background:#000;overflow:hidden}
       drawGrid();
     }
     canvas.onpointermove = e => {
-      if (immersive()) return;
-      if (inspecting) inspect(...cell(e));
+      if (canInspect()) inspect(...cell(e));
       else paint(e);
     };
     canvas.onlostpointercapture = e => { if (stroke?.id === e.pointerId) stroke=null; };
 
     function describeCell() {
-      if (!inspecting || !inspectedCell || immersive()) return;
+      if (!inspectedCell) return;
       const { x, y } = inspectedCell;
       const note = getNote(y,x);
       const name = byId("root").options[note % 12].textContent;
@@ -948,26 +963,31 @@ body.immersive{background:#000;overflow:hidden}
       drawGrid();
     }
 
-    byId("inspectBtn").onclick = () => {
-      inspecting = !inspecting;
-      stroke = null;
-      byId("inspectBtn").setAttribute("aria-pressed", inspecting);
-      byId("cellInfo").hidden = !inspecting;
-      canvas.classList.toggle("inspecting", inspecting);
-      canvas.setAttribute("aria-label", inspecting
+    function updateGridInteraction() {
+      const inspectMode = canInspect();
+      byId("inspectBtn").setAttribute("aria-pressed", inspectMode);
+      byId("cellInfo").hidden = !inspectMode;
+      canvas.classList.toggle("inspecting", inspectMode);
+      canvas.setAttribute("aria-label", inspectMode
         ? "Cuadrícula de notas. Elegí una célula o usá las flechas."
         : "Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar.");
-      if (inspecting) {
+      if (inspectMode) {
         canvas.tabIndex = 0;
         inspectedCell ??= { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
       } else {
         canvas.removeAttribute("tabindex");
       }
+    }
+
+    byId("inspectBtn").onclick = () => {
+      inspecting = !inspecting;
+      stroke = null;
+      updateGridInteraction();
       drawGrid();
     };
 
     canvas.onkeydown = event => {
-      if (!inspecting || immersive()) return;
+      if (!canInspect()) return;
       const moves = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
       const move = moves[event.key];
       if (!move) return;
@@ -1008,25 +1028,35 @@ body.immersive{background:#000;overflow:hidden}
     },true);
 
     const immersive = () => document.body.classList.contains("immersive");
+    const immersiveControls = byId("immersiveControls");
     let hideControls;
-    function showControls() {
+    function setImmersiveControls(visible) {
       clearTimeout(hideControls);
-      document.body.classList.remove("controls-off");
-      if (immersive()) {
+      document.body.classList.toggle("controls-off", !visible);
+      immersiveControls.setAttribute("aria-expanded", visible);
+      immersiveControls.title = visible ? "Ocultar controles" : "Mostrar controles";
+      if (visible && immersive()) {
         hideControls = setTimeout(() => {
-          if (!byId("dock").matches(":focus-within") || !document.activeElement.matches(":focus-visible")) {
-            document.body.classList.add("controls-off");
+          if (!byId("dock").contains(document.activeElement) || !document.activeElement.matches(":focus-visible")) {
+            setImmersiveControls(false);
           }
-        },3000);
+        }, 3000);
       }
     }
+
+    immersiveControls.onclick = () => setImmersiveControls(
+      immersiveControls.getAttribute("aria-expanded") === "false"
+    );
+
     function setImmersive(enabled) {
       stroke = null;
       closeSheet();
-      document.body.classList.toggle("immersive",enabled);
-      showControls();
+      document.body.classList.toggle("immersive", enabled);
+      setImmersiveControls(true);
+      updateGridInteraction();
       resizeCanvas();
       refreshVisuals();
+      byId(enabled ? "immersiveControls" : "fullBtn").focus({ preventScroll: true });
     }
     byId("fullBtn").onclick = async () => {
       setImmersive(true);
@@ -1048,10 +1078,10 @@ body.immersive{background:#000;overflow:hidden}
       if (e.key === "Escape") {
         if (immersive()) exitImmersive();
         else closeSheet();
-      } else if (immersive()) showControls();
+      }
     });
-    for (const event of ["pointerdown","pointermove","input"]) {
-      document.addEventListener(event, () => { if (immersive()) showControls(); });
+    for (const event of ["pointerdown","pointermove","input","focusin"]) {
+      byId("dock").addEventListener(event, () => { if (immersive()) setImmersiveControls(true); });
     }
 
     function updateMapping(e) {
