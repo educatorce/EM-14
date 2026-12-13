@@ -1,4 +1,4 @@
-// Run in a fresh Life Sound tab via the browser console.
+// Run in a fresh EM-14 tab via the browser console.
 (async () => {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const check = (condition, message) => { if (!condition) throw Error(message); };
