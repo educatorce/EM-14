@@ -83,7 +83,13 @@
       }
     }
   }
-  selectTool(null);
+  const target = canvas.getBoundingClientRect();
+  const release = {pointerId:1, clientX:target.left+target.width/2, clientY:target.top+target.height/2};
+  byId("clearBtn").click();
+  strokes.set(1, {x:15,y:15});
+  canvas.onpointerup(release);
+  check(!activePattern && grid.flat().filter(Boolean).length === 7, "One-shot Diehard placement");
+  check(!strokes.size && !hoverCell, "Pattern preview cleared");
   chooseInstrument("chords");
   check(chordNotes(60).join() === "60,64,67", "Major triad");
   set("inversion",1);
