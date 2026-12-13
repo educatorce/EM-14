@@ -370,7 +370,7 @@ body.immersive{background:#000;overflow:hidden}
       <div class="row"><button id="rotateStamp">↻ Rotar</button><button id="mirrorStamp">↔ Reflejar</button></div>
       <button id="usePattern">Usar patrón</button>
       <button id="freeDraw">Dibujo libre</button>
-      <small>Arrastrá para ubicar el patrón y soltá para colocarlo. Podés repetirlo con otro toque.</small>
+      <small>Arrastrá para ubicar el patrón y soltá para colocarlo. Después volvés al dibujo libre.</small>
     </div>
   </div>
 </dialog>
@@ -1329,6 +1329,7 @@ body.immersive{background:#000;overflow:hidden}
       }
       const [x,y] = cell(e);
       if (grid[y]?.[x] == null) return;
+      if (activePattern && strokes.size) return;
       if (immersive()) setImmersiveControls(false);
       canvas.setPointerCapture(e.pointerId);
       hoverCell = null;
@@ -1365,8 +1366,12 @@ body.immersive{background:#000;overflow:hidden}
     canvas.onpointerup = e => {
       if (!strokes.has(e.pointerId)) return;
       const [x,y] = cell(e);
-      if (activePattern && grid[y]?.[x] != null) stampCells(x,y,(c,r) => setCell(c,r,1));
-      else if (!activePattern) moveStroke(e);
+      if (activePattern && grid[y]?.[x] != null) {
+        stampCells(x,y,(c,r) => setCell(c,r,1));
+        selectTool(null);
+        return;
+      }
+      if (!activePattern) moveStroke(e);
       strokes.delete(e.pointerId);
       drawGrid();
     };
