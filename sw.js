@@ -1,5 +1,5 @@
 const prefix = "life-sound:" + self.registration.scope + ":";
-const cacheName = prefix + "1.5.4-3";
+const cacheName = prefix + "1.5.5-1";
 const files = ["./index.html", "./icon.svg", "./manifest.webmanifest"];
 const indexUrl = new URL(files[0], self.registration.scope).href;
 const appUrls = new Set(files.map(file => new URL(file, self.registration.scope).href));
