@@ -2,7 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101015">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="./icon.svg">
 <title>Life Sound · Secuenciador generativo</title>
 <style>
 *{box-sizing:border-box}
@@ -16,7 +19,7 @@ header{padding:20px 0;border-bottom:1px solid var(--line);margin-bottom:24px}
 .brand svg{width:36px;height:34px;color:var(--accent)}
 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 button,select,input{font:inherit;accent-color:var(--accent);cursor:pointer}
-button,select,input[type=number]{border:1px solid #393943;color:inherit;background:#23232d;border-radius:9px;padding:0 12px;min-height:42px;min-width:0}
+button,select,input[type=number]{border:1px solid #393943;color:inherit;background:#23232d;border-radius:9px;padding:0 12px;min-height:44px;min-width:0}
 button{justify-content:center;font-size:14px;font-weight:550}
 button:hover:enabled,select:hover{border-color:var(--accent)}
 button:disabled{opacity:.4;cursor:default}
@@ -25,18 +28,19 @@ button:disabled{opacity:.4;cursor:default}
 #recordBtn.active{background:#572735}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,39%);gap:32px}
 section,aside{min-width:0}
-section{width:min(100%,max(420px,calc(100dvh - 245px)));justify-self:center}
+section{width:min(100%,max(350px,calc(100dvh - 278px)));justify-self:center}
 canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;background:#16161f;border-radius:10px;outline:1px solid var(--line)}
 .stats{color:var(--muted);font:13px ui-monospace,monospace;padding:0 0 13px}
 .stats span:first-child{color:#8be4d5}
-nav{margin:16px 0 10px}
+nav{flex:1}
 nav button{flex:1}
 #startBtn{background:var(--accent);color:#211732;flex:1.6}
 .actions button{background:none;border:none;color:#ceccdb;min-height:38px}
-.actions{justify-content:center}
+.actions{justify-content:center;gap:4px;flex-wrap:wrap}
+.actions button{min-height:44px}
 aside{background:#191920;border:1px solid var(--line);border-radius:16px;padding:20px;align-self:start}
-.tabs{padding:4px;background:#101015;border-radius:11px;margin-bottom:20px;gap:4px}
-.tabs button{flex:1;border:0;color:var(--muted);background:transparent;min-height:36px}
+.tabs{padding:4px;background:#101015;border-radius:11px;margin-bottom:18px;gap:2px}
+.tabs button{flex:1;border:0;color:var(--muted);background:transparent;padding:0 6px;font-size:13px}
 .tabs [aria-pressed=true]{background:#32303f;color:#e1d8ff}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
 label,legend{font-size:14px;color:#c7c7d5;min-width:0}
@@ -45,33 +49,124 @@ input[type=range]{height:26px;margin:6px 0}
 output{color:var(--accent);font-variant-numeric:tabular-nums}
 .wide{grid-column:1/-1}
 small{display:block;color:var(--muted);font-size:13px;line-height:1.5}
-footer{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+footer{width:30%;min-width:175px}
+footer label{display:flex;align-items:center;gap:12px}
+footer .row{gap:8px}
+footer input{min-width:60px}
+footer output{white-space:nowrap}
+#dock{position:fixed;bottom:0;left:0;right:0;z-index:4;background:#191920f7;border-top:1px solid var(--line);padding:12px 20px max(12px,env(safe-area-inset-bottom))}
+.dock-body{display:flex;align-items:center;gap:38px;max-width:920px;margin:auto}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+section{align-self:start;position:sticky;top:12px}
+header{padding:14px 0;margin-bottom:18px}
+#summary{color:var(--muted);font-size:14px;margin-bottom:9px}
+#audioStatus:not(:empty){font-size:13px;color:#9fe2d9;padding-bottom:6px}
+#fullBtn,#closePanel{padding:0;width:44px}
+#closePanel,.sheet-head{display:none}
+#population{color:#c3b5ff}
+.stats{gap:6px}
+#cellInfo{color:#fff;background:#191920;position:absolute;bottom:49px;left:5%;right:5%;border-radius:8px;padding:6px;pointer-events:none}
+#installBtn[hidden]{display:none}
+#installBtn{color:var(--accent)}
+#visual input[type=checkbox]{width:20px;margin:0}
+#visual .row.wide{min-height:44px}
+#visual .row{flex-wrap:wrap}
+#sound .fields{row-gap:10px}
+#sound small{margin-bottom:4px}
+@media(min-width:791px){.workspace{grid-template-columns:minmax(0,1fr) minmax(367px,40%)}}
 fieldset{min-width:0;margin:0;padding:0;border:0}
 legend{margin-bottom:8px}
 .wave{display:flex;gap:8px;align-items:center;min-height:32px}
 .wave input{width:18px;height:18px;margin:0}
 .wave-cell input[type=range]{margin:0}
-details{border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
-summary{cursor:pointer;padding:4px 0}
-details .fields{margin-top:12px}
 #inspectBtn[aria-pressed=true]{background:#32303f;color:#e1d8ff}
 canvas.inspecting{cursor:cell}
 #cellInfo[hidden]{display:none}
 #cellInfo{min-height:1.5em;text-align:center;margin-top:6px;color:#c7c7d5}
-@media(max-width:375px){.actions{gap:0}.actions button{padding:0 8px}.actions svg{display:none}}
-#audioStatus:not(:empty){margin:12px 0;color:#91ebd7}
-@media(max-width:790px){
-main{padding:0 14px 24px;max-width:560px}
-.workspace{grid-template-columns:100%;gap:14px}
-header{padding:14px 0;margin-bottom:16px}
-.brand{font-size:19px;gap:6px}
-.brand svg{width:28px}
-header button,nav button{padding:0 9px;gap:5px}
-#downloadBtn span{display:none}
-aside{padding:16px}
-nav{margin:12px 0 2px;gap:6px}
+@media(max-width:790px), (orientation:landscape) and (max-height:540px){
+  :root{--dock:calc(160px + env(safe-area-inset-bottom))}
+  main{padding:env(safe-area-inset-top) 12px calc(var(--dock) + 14px);max-width:700px}
+  .workspace{display:block}
+  section{position:relative;top:auto;width:100%;margin:auto}
+  section canvas{width:min(100%,max(185px,calc(100dvh - var(--dock) - 206px - env(safe-area-inset-top))));margin:auto}
+  header{padding:10px 0;margin-bottom:10px}
+  .brand{font-size:19px;gap:6px}
+  .brand svg{width:27px}
+  header button,nav button{padding:0 9px;gap:5px}
+  #downloadBtn span{display:none}
+  #summary{display:block;font-size:14px;text-align:center;margin-bottom:16px}
+  .workspace{padding-top:clamp(0px,calc((100dvh - 100vw - 340px) / 2),65px)}
+  .stats{padding-bottom:12px}
+  .actions{margin-top:6px}
+  aside{padding:0;border:none}
+  .stats{font-size:12px;padding-bottom:9px}
+  .actions button{padding:0 6px;font-size:13px;gap:5px}
+  .actions svg{display:none}
+  #panels{padding-bottom:20px}
+  #dock{padding:7px max(10px,env(safe-area-inset-left)) calc(62px + env(safe-area-inset-bottom))}
+  .dock-body{display:block;max-width:560px}
+  nav{gap:6px}
+  footer{width:100%}
+  footer label{min-height:44px;font-size:13px}
+  .tabs{position:fixed;bottom:env(safe-area-inset-bottom);left:50%;transform:translateX(-50%);width:min(100%,580px);background:transparent;z-index:6;margin:0;padding:6px 10px}
+  .tabs button{font-size:14px;padding:0 5px}
+  #panels{position:fixed;bottom:calc(var(--dock) - 3px);left:50%;transform:translateX(-50%);width:min(100%,580px);background:#191920;max-height:calc(100dvh - var(--dock) - 44px - env(safe-area-inset-top));border:1px solid #393943;box-shadow:0 -16px 60px #0009;border-radius:20px 20px 0 0;padding:0 16px 12px;overflow:auto;overscroll-behavior:contain;z-index:3}
+  #panels:not(.open){display:none}
+  .sheet-head{display:flex;position:sticky;top:0;background:#191920;padding:6px 0;z-index:1}
+  #closePanel{display:flex;border:0;background:none;font-size:24px}
+  select,input[type=number]{font-size:16px}
+  input[type=range]{height:38px;margin:2px 0}
+  .wave{min-height:44px}
+  .fields{row-gap:10px}
 }
-@media(max-width:375px){nav svg{display:none}header,.row{gap:4px}}
+@media(max-width:390px){
+  .actions svg,nav svg{display:none}
+  header,.row{gap:4px}
+  .tabs button{font-size:13px}
+  .brand{font-size:17px}
+  #recordBtn{font-size:13px}
+  .stats{font-size:11px}
+  .fields .row{flex-wrap:wrap}
+}
+@media(orientation:landscape) and (max-height:540px){
+  :root{--side:min(49vw,425px)}
+  main{max-width:none;padding:0}
+  header,#dock,.tabs,#panels{position:fixed;left:auto;right:env(safe-area-inset-right);width:var(--side);transform:none}
+  header{top:0;margin:0;padding:5px 8px}
+  header .brand{font-size:16px}
+  #summary{position:fixed;right:env(safe-area-inset-right);top:calc(50dvh - 42px);width:var(--side);font-size:14px}
+  .workspace{padding:0}
+  .actions{margin-top:0}
+  .stats{padding-bottom:7px}
+  section{margin:0;left:env(safe-area-inset-left);width:calc(100vw - var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right));padding:6px;position:absolute;top:0}
+  #audioStatus:not(:empty){position:fixed;right:env(safe-area-inset-right);top:58px;width:var(--side);text-align:center}
+  .actions button{padding:0 3px}
+  .actions{flex-wrap:nowrap}
+  .stats{font-size:11px}
+  .stats span{white-space:nowrap}
+  section canvas{width:min(100%,calc(100dvh - 88px));margin:auto}
+  #panels{max-height:calc(100dvh - var(--dock) - 4px);z-index:5}
+  .stats,.actions{justify-content:center;gap:6px}
+  .actions svg,nav svg{display:none}
+}
+@media(orientation:landscape) and (max-height:345px){
+  #summary{display:none}
+  .actions button{font-size:12px}
+  header .brand svg{display:none}
+  .tabs button{padding:0 3px;font-size:12px}
+  .fields .row{flex-wrap:wrap}
+}
+body.immersive{background:#000;overflow:hidden}
+.immersive main{padding:0}
+.immersive header,.immersive aside,.immersive .stats,.immersive .actions,.immersive #summary,.immersive #audioStatus,.immersive #cellInfo{display:none}
+.immersive section{position:fixed;inset:0;margin:auto;padding:0;width:100%;display:grid;place-items:center}
+.immersive section canvas{width:min(100vw,100dvh);background:#000;outline:none;cursor:pointer}
+.immersive #dock{width:100%;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom));background:#101015e8}
+#exitBtn{display:none}
+.immersive #exitBtn{display:flex;flex:0 0 44px}
+.immersive.controls-off #dock{display:none}
+.immersive.controls-off canvas{cursor:none}
+@media(max-width:380px){.immersive nav button{padding:0 4px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -79,6 +174,7 @@ nav{margin:12px 0 2px;gap:6px}
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" style="stroke-width:3.2"><path d="M3 13v6m6-12v18m7-22v26m7-20v14m6-10v6"/></svg>Life Sound</div>
   <div class="row">
+    <button id="fullBtn" aria-label="Modo inmersivo" title="Modo inmersivo"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     <button id="recordBtn">Grabar</button>
     <button id="downloadBtn" aria-label="Descargar grabación" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Descargar</span></button>
   </div>
@@ -86,13 +182,10 @@ nav{margin:12px 0 2px;gap:6px}
 <div id="audioStatus" role="status"></div>
 <div class="workspace">
 <section aria-label="Secuenciador">
-  <div class="row stats"><span id="state">En espera</span><span id="generation"></span></div>
+  <div id="summary"></div>
+  <div class="row stats"><span id="state">En espera</span><span id="population"></span><span id="generation"></span></div>
   <canvas id="grid" width="600" height="600" aria-label="Cuadrícula de 30 por 30. Arrastrá para dibujar o borrar." aria-describedby="cellInfo"></canvas>
-  <nav aria-label="Reproducción">
-    <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
-    <button id="stepBtn"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg>Paso</button>
-    <button id="stopBtn" title="Volver al patrón inicial"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>Detener</button>
-  </nav>
+
   <div class="actions">
     <button id="randomBtn"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c6 0 6-12 12-12h3m-3-3 3 3-3 3"/></svg>Aleatorio</button>
     <button id="clearBtn"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Limpiar</button>
@@ -101,7 +194,14 @@ nav{margin:12px 0 2px;gap:6px}
   <small id="cellInfo" role="status" hidden></small>
 </section>
 <aside>
-  <div class="tabs"><button id="musicTab" aria-pressed="true">Música</button><button id="soundTab" aria-pressed="false">Sintetizador</button></div>
+  <div class="tabs" aria-label="Controles">
+    <button id="musicTab" aria-pressed="true">Música</button>
+    <button id="soundTab" aria-pressed="false">Sintetizador</button>
+    <button id="effectsTab" aria-pressed="false">Efectos</button>
+    <button id="visualTab" aria-pressed="false">Visual</button>
+  </div>
+  <div id="panels">
+  <div class="row sheet-head"><strong id="panelTitle">Música</strong><button id="closePanel" aria-label="Cerrar panel">×</button></div>
   <div id="music">
     <div class="fields">
       <label>Nota raíz<select id="root"><option value="0">Do</option><option value="1">Do♯</option><option value="2">Re</option><option value="3">Re♯</option><option value="4">Mi</option><option value="5">Fa</option><option value="6">Fa♯</option><option value="7">Sol</option><option value="8">Sol♯</option><option value="9">La</option><option value="10">La♯</option><option value="11">Si</option></select></label>
@@ -154,8 +254,8 @@ nav{margin:12px 0 2px;gap:6px}
       <label class="wide">Polifonía (1–16 voces)<input type="number" id="polyphony" min="1" max="16" value="4"></label>
       <label class="wide"><span class="row">Filtro paso bajo <output id="filterOut"></output></span><input type="range" id="filterControl" min="100" max="20000" step="100" value="20000"></label>
     </div>
-    <details>
-      <summary>Efectos</summary>
+  </div>
+  <div id="effects" hidden>
       <div class="fields">
         <label class="wide"><span class="row">Paneo por columna <output id="panOut"></output></span><input type="range" id="panWidth" min="0" max="100" value="0"></label>
         <label class="wide">Delay sincronizado<select id="delayDivision">
@@ -166,12 +266,33 @@ nav{margin:12px 0 2px;gap:6px}
         <label><span class="row">Mezcla <output id="delayMixOut"></output></span><input type="range" id="delayMix" min="0" max="75" value="0"></label>
         <label><span class="row">Repetición <output id="delayFeedbackOut"></output></span><input type="range" id="delayFeedback" min="0" max="65" value="25"></label>
       </div>
-    </details>
   </div>
-  <footer><label><span class="row">Volumen <output id="gainOut"></output></span><input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label></footer>
+  <div id="visual" hidden>
+    <div class="fields">
+      <label class="wide">Forma de las células<select id="shape"><option value="rounded">Redondeadas</option><option value="square">Cuadradas</option><option value="circle">Circulares</option></select></label>
+      <label class="wide"><span class="row">Brillo <output id="glowOut"></output></span><input type="range" id="glow" min="0" max="100" value="56"></label>
+      <label class="wide"><span class="row">Persistencia <output id="trailOut"></output></span><input type="range" id="trail" min="0" max="100" value="45"></label>
+      <label class="wide"><span class="row">Tamaño <output id="sizeOut"></output></span><input type="range" id="size" min="45" max="100" value="96"></label>
+      <label class="wide"><span class="row">Separación <output id="spacingOut"></output></span><input type="range" id="spacing" min="0" max="40" value="12"></label>
+      <label class="row wide">Mostrar cuadrícula<input type="checkbox" id="showGrid" checked></label>
+      <label class="row wide">Animar células<input type="checkbox" id="motion" checked></label>
+      <button id="installBtn" hidden class="wide">Instalar Life Sound</button>
+    </div>
+  </div>
+  </div>
+
 </aside>
 </div>
 </main>
+<div id="dock"><div class="dock-body">
+  <nav aria-label="Reproducción">
+    <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
+    <button id="stepBtn"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg>Paso</button>
+    <button id="stopBtn" title="Volver al patrón inicial"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>Detener</button>
+    <button id="exitBtn" aria-label="Salir del modo inmersivo">✕</button>
+  </nav>
+  <footer><label><span class="row">Volumen <output id="gainOut"></output></span><input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label></footer>
+</div></div>
 <script>
     const canvas = document.getElementById("grid");
     const ctx = canvas.getContext("2d");
@@ -188,8 +309,27 @@ nav{margin:12px 0 2px;gap:6px}
       byId(id).value = id === "low" ? 3 : 5;
     }
 
+    let pixelLimit = 2;
+    let frameRequest = 0;
+    let frameTime = 0;
+    let slowFrames = 0;
+    let quality = 2;
+    const total = rows * cols;
+    const bornAt = new Float64Array(total).fill(-Infinity);
+    const diedAt = new Float64Array(total).fill(-Infinity);
+    const playedAt = new Float64Array(total).fill(-Infinity);
+    const previousNotes = new Uint8Array(total);
+    const painted = new Int32Array(total).fill(-1);
+    const sprites = new Map();
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const mobile = matchMedia("(max-width:790px), (orientation:landscape) and (max-height:540px)");
+
     function resizeCanvas() {
-      const size = Math.max(300, Math.round(canvas.clientWidth * devicePixelRatio / cols) * cols);
+      const pixels = canvas.clientWidth * Math.min(pixelLimit, devicePixelRatio);
+      const size = Math.max(cols, Math.round(pixels / cols) * cols);
+      if (size === canvas.width && cellSize) return;
+      sprites.clear();
+      painted.fill(-1);
       canvas.width = canvas.height = size;
       cellSize = size / cols;
       drawGrid();
@@ -327,18 +467,130 @@ nav{margin:12px 0 2px;gap:6px}
       );
     }
 
+    let notesDirty = true;
+    let cachedPopulation = -1, cachedGeneration = -1;
     function drawGrid() {
-      byId("generation").textContent = "Generación " + generation;
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      const gap = Math.max(1, Math.round(cellSize * 0.08));
-      for (let r=0;r<rows;r++) {
-        for (let c=0;c<cols;c++) {
-          ctx.fillStyle = grid[r][c] ? pitchToColor(getNote(r,c)) : "#22222e";
-          ctx.fillRect(c*cellSize+gap,r*cellSize+gap,cellSize-gap*2,cellSize-gap*2);
+      notesDirty = true;
+      if (inspecting) describeCell();
+      requestRender();
+    }
+
+    function requestRender() {
+      if (!frameRequest && !document.hidden) frameRequest = requestAnimationFrame(render);
+    }
+
+    function clearTrails() {
+      for (const times of [bornAt, diedAt, playedAt]) times.fill(-Infinity);
+      previousNotes.fill(0);
+    }
+
+    function refreshVisuals() {
+      sprites.clear();
+      painted.fill(-1);
+      if (!byId("motion").checked) clearTrails();
+      drawGrid();
+    }
+
+    function tile(note, flash, selected) {
+      const key = (note + 1) * 32 + flash * 2 + Number(selected);
+      if (sprites.has(key)) return sprites.get(key);
+      const image = document.createElement("canvas");
+      image.width = image.height = cellSize;
+      const brush = image.getContext("2d");
+      const margin = Number(byId("spacing").value) / 100;
+      const size = cellSize * (1 - margin) * Number(byId("size").value) / 100;
+      const offset = (cellSize - size) / 2;
+      const radius = { square: 0, rounded: size * 0.23, circle: size / 2 }[byId("shape").value];
+      const glow = Number(byId("glow").value) / 100;
+      brush.fillStyle = note < 0 ? "#22222e" : pitchToColor(note);
+      if (note >= 0) brush.globalAlpha = 0.68 + 0.32 * glow;
+      if (note >= 0 && glow > 0) {
+        brush.shadowColor = brush.fillStyle;
+        brush.shadowBlur = cellSize * glow * 0.55;
+      }
+      brush.beginPath();
+      if (brush.roundRect) brush.roundRect(offset, offset, size, size, radius);
+      else brush.rect(offset, offset, size, size);
+      brush.fill();
+      brush.shadowBlur = 0;
+      brush.globalAlpha = 1;
+      if (note >= 0 && flash) {
+        brush.fillStyle = "rgba(255,255,255," + flash / 11 + ")";
+        brush.fill();
+      }
+      if (selected) {
+        brush.strokeStyle = "white";
+        brush.lineWidth = Math.max(1,cellSize / 9);
+        brush.strokeRect(1,1,cellSize-2,cellSize-2);
+      }
+      sprites.set(key,image);
+      return image;
+    }
+
+    function render(time) {
+      frameRequest = 0;
+      const interval = [1000/24,1000/30,1000/60][quality];
+      if (frameTime && time - frameTime < interval - 1) {
+        requestRender();
+        return;
+      }
+      const start = performance.now();
+      frameTime = time;
+      const motion = byId("motion").checked;
+      const persistence = Number(byId("trail").value) * 10;
+      const showGrid = byId("showGrid").checked && !immersive();
+      let population = 0;
+      let moving = false;
+      for (let r=0; r<rows; r++) for (let c=0; c<cols; c++) {
+        const k = r * cols + c;
+        const live = grid[r][c];
+        population += live;
+        const sound = motion ? Math.max(0, 1 - (time - playedAt[k]) / 220) : 0;
+        const birth = motion ? Math.max(0, 1 - (time - bornAt[k]) / 160) : 0;
+        const tail = motion && !live && persistence ? Math.max(0, 1 - (time - diedAt[k]) / persistence) : 0;
+        const flash = Math.min(10, Math.ceil(Math.max(sound * 10, birth * 5)));
+        const opacity = live ? 12 : Math.min(12,Math.ceil(12 * Math.max(sound,tail)));
+        if (flash || (opacity && !live)) moving = true;
+        if (live && notesDirty) previousNotes[k] = getNote(r,c);
+        const note = opacity ? previousNotes[k] % 12 : -1;
+        const selected = inspecting && inspectedCell?.x === c && inspectedCell.y === r && !immersive();
+        const key = ((note+1)*16 + flash)*32 + opacity*2 + Number(selected);
+        if (painted[k] === key) continue;
+        painted[k] = key;
+        const x = c*cellSize, y = r*cellSize;
+        ctx.clearRect(x,y,cellSize,cellSize);
+        if (note >= 0 || showGrid || selected) {
+          ctx.globalAlpha = selected || note < 0 ? 1 : opacity / 12;
+          ctx.drawImage(tile(note,flash,selected),x,y);
         }
       }
-      drawInspection();
+      ctx.globalAlpha = 1;
+      if (cachedPopulation !== population) {
+        cachedPopulation = population;
+        byId("population").textContent = population + " vivas";
+      }
+      if (cachedGeneration !== generation) {
+        cachedGeneration = generation;
+        byId("generation").textContent = "Gen. " + generation;
+      }
+      const cost = performance.now() - start;
+      slowFrames = cost > interval * 0.6 ? Math.max(1,slowFrames + 1) : Math.min(-1,slowFrames - 1);
+      if ((slowFrames >= 4 && quality > 0) || (slowFrames <= -120 && quality < 2)) {
+        quality += slowFrames >= 4 ? -1 : 1;
+        pixelLimit = [1,1.5,2][quality];
+        slowFrames = 0;
+        resizeCanvas();
+      }
+      notesDirty = false;
+      if (moving) requestRender();
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frameRequest);
+        frameRequest = 0;
+      } else drawGrid();
+    });
 
     // Local direction points toward the centre of neighboring live cells.
     function direction(r,c) {
@@ -484,9 +736,11 @@ nav{margin:12px 0 2px;gap:6px}
         osc.start(start);
         osc.stop(end);
       }
+      return true;
     }
 
     function advance() {
+      const now = performance.now();
       let newGrid=nextGen();
       const playback=document.getElementById("playbackPolicy").value;
       let notesToPlay = [];
@@ -494,17 +748,25 @@ nav{margin:12px 0 2px;gap:6px}
       for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
         const wasAlive = grid[r][c];
         const isAlive = newGrid[r][c];
+        const k = r*cols + c;
+        if (isAlive && !wasAlive) bornAt[k] = now;
+        if (!isAlive && wasAlive) {
+          diedAt[k] = now;
+          previousNotes[k] = getNote(r,c);
+        }
         const shouldPlay = (playback === "birth" && isAlive && !wasAlive)
           || (playback === "death" && wasAlive && !isAlive)
           || (playback === "alive" && isAlive);
-        if (shouldPlay) notesToPlay.push({ note: getNote(r,c), column: c });
+        if (shouldPlay) notesToPlay.push(k);
       }
 
       const count = Math.min(voiceLimit(), notesToPlay.length);
       for (let i=0;i<count;i++) {
         const index = Math.floor(Math.random()*notesToPlay.length);
-        const { note, column } = notesToPlay[index];
-        playNote(note, column);
+        const k = notesToPlay[index];
+        const column = k % cols;
+        const note = getNote(Math.floor(k / cols),column);
+        if (playNote(note, column)) playedAt[k] = now;
         notesToPlay[index] = notesToPlay[notesToPlay.length-1];
         notesToPlay.pop();
       }
@@ -598,6 +860,7 @@ nav{margin:12px 0 2px;gap:6px}
       if (snapshot) grid = snapshot;
       snapshot = null;
       generation = 0;
+      clearTrails();
       transport();
       drawGrid();
     }
@@ -614,6 +877,7 @@ nav{margin:12px 0 2px;gap:6px}
       grid = grid.map(row => row.map(() => +(Math.random()<0.3)));
       snapshot = running ? grid.map(row => row.slice()) : null;
       generation = 0;
+      clearTrails();
       transport();
       drawGrid();
     };
@@ -625,6 +889,7 @@ nav{margin:12px 0 2px;gap:6px}
       return [Math.floor((e.clientX-box.left)*cols/box.width), Math.floor((e.clientY-box.top)*rows/box.height)];
     }
     canvas.onpointerdown = e => {
+      if (immersive()) return;
       if (e.button !== 0) return;
       if (inspecting) {
         inspect(...cell(e));
@@ -645,24 +910,25 @@ nav{margin:12px 0 2px;gap:6px}
       const dx=x-stroke.x, dy=y-stroke.y;
       const steps = Math.max(1,Math.abs(dx),Math.abs(dy));
       for (let i=1;i<=steps;i++) {
-        grid[stroke.y+Math.round(dy*i/steps)][stroke.x+Math.round(dx*i/steps)] = stroke.value;
+        const r = stroke.y + Math.round(dy*i/steps);
+        const c = stroke.x + Math.round(dx*i/steps);
+        const k = r*cols+c;
+        diedAt[k] = playedAt[k] = bornAt[k] = -Infinity;
+        grid[r][c] = stroke.value;
       }
       Object.assign(stroke,{x,y});
       drawGrid();
     }
     canvas.onpointermove = e => {
+      if (immersive()) return;
       if (inspecting) inspect(...cell(e));
       else paint(e);
     };
     canvas.onlostpointercapture = e => { if (stroke?.id === e.pointerId) stroke=null; };
 
-    function drawInspection() {
-      if (!inspecting || !inspectedCell) return;
+    function describeCell() {
+      if (!inspecting || !inspectedCell || immersive()) return;
       const { x, y } = inspectedCell;
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = Math.max(1, cellSize / 9);
-      ctx.strokeRect(x * cellSize + 1, y * cellSize + 1, cellSize - 2, cellSize - 2);
-
       const note = getNote(y,x);
       const name = byId("root").options[note % 12].textContent;
       const octave = Math.floor(note / 12) - 1;
@@ -706,7 +972,7 @@ nav{margin:12px 0 2px;gap:6px}
     };
 
     canvas.onkeydown = event => {
-      if (!inspecting) return;
+      if (!inspecting || immersive()) return;
       const moves = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
       const move = moves[event.key];
       if (!move) return;
@@ -714,14 +980,85 @@ nav{margin:12px 0 2px;gap:6px}
       inspect(inspectedCell.x + move[0], inspectedCell.y + move[1]);
     };
 
-    for (const panel of ["music","sound"]) {
-      byId(panel+"Tab").onclick = () => {
-        for (const id of ["music","sound"]) {
-          byId(id).hidden = id !== panel;
-          byId(id+"Tab").setAttribute("aria-pressed",id === panel);
-        }
+    const panels = ["music","sound","effects","visual"];
+    const sheet = byId("panels");
+    let activePanel = "music";
+    function selectPanel(id, open = true) {
+      activePanel = id;
+      sheet.classList.toggle("open", open && mobile.matches);
+      for (const name of panels) {
+        byId(name).hidden = name !== id;
+        byId(name+"Tab").setAttribute("aria-pressed", name === id && (open || !mobile.matches));
+      }
+      byId("panelTitle").textContent = byId(id+"Tab").textContent;
+      sheet.scrollTop = 0;
+    }
+    function closeSheet() {
+      selectPanel(activePanel,false);
+    }
+    for (const id of panels) {
+      byId(id+"Tab").onclick = () => {
+        const same = id === activePanel && sheet.classList.contains("open");
+        selectPanel(id,!same);
       };
     }
+    byId("closePanel").onclick = closeSheet;
+    mobile.addEventListener("change",closeSheet);
+    closeSheet();
+    document.addEventListener("pointerdown", e => {
+      if (sheet.classList.contains("open") && !e.target.closest("aside,#dock")) {
+        closeSheet();
+        if (e.target === canvas) e.stopPropagation();
+      }
+    },true);
+
+    const immersive = () => document.body.classList.contains("immersive");
+    let hideControls;
+    function showControls() {
+      clearTimeout(hideControls);
+      document.body.classList.remove("controls-off");
+      if (immersive()) {
+        hideControls = setTimeout(() => {
+          if (!byId("dock").matches(":focus-within") || !document.activeElement.matches(":focus-visible")) {
+            document.body.classList.add("controls-off");
+          }
+        },3000);
+      }
+    }
+    function setImmersive(enabled) {
+      stroke = null;
+      closeSheet();
+      document.body.classList.toggle("immersive",enabled);
+      showControls();
+      resizeCanvas();
+      refreshVisuals();
+    }
+    byId("fullBtn").onclick = async () => {
+      setImmersive(true);
+      try {
+        await document.documentElement.requestFullscreen?.();
+      } catch {
+        // The fixed viewport layout also works when the fullscreen API is unavailable.
+      }
+    };
+    function exitImmersive() {
+      setImmersive(false);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    byId("exitBtn").onclick = exitImmersive;
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && immersive()) setImmersive(false);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (immersive()) exitImmersive();
+        else closeSheet();
+      } else if (immersive()) showControls();
+    });
+    for (const event of ["pointerdown","pointermove","input"]) {
+      document.addEventListener(event, () => { if (immersive()) showControls(); });
+    }
+
     function updateMapping(e) {
       if (+byId("low").value > +byId("high").value) {
         byId(e.target.id === "low" ? "high" : "low").value = e.target.value;
@@ -883,6 +1220,72 @@ nav{margin:12px 0 2px;gap:6px}
         recordButton.disabled = true;
         report("Este navegador permite reproducir pero no grabar.");
       }
+    }
+
+    const preferencesKey = "life-sound:settings:1";
+    const controls = [...document.querySelectorAll("input[id],select[id]")];
+    const visualSettings = ["glow","trail","size","spacing"];
+    for (const id of visualSettings) slider(id,id+"Out",showPercent);
+    function updateSummary() {
+      const name = id => byId(id).selectedOptions[0].textContent;
+      byId("summary").textContent = name("root") + " " + name("scaleSelect") + " · " + currentBpm() + " BPM · " + name("division");
+    }
+    function restoreSettings() {
+      byId("motion").checked = !reducedMotion.matches;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(preferencesKey));
+      } catch { return; }
+      if (!saved || typeof saved !== "object") return;
+      for (const input of controls) {
+        const value = saved[input.id];
+        if (input.type === "checkbox") {
+          if (typeof value === "boolean") input.checked = value;
+        } else if (input.tagName === "SELECT") {
+          if ([...input.options].some(option => option.value === value)) input.value = value;
+        } else if (typeof value === "string" && value !== "" && Number.isFinite(Number(value))) {
+          const old = input.value;
+          input.value = value;
+          if (!input.validity.valid || !input.value) input.value = old;
+        }
+      }
+      if (+byId("low").value > +byId("high").value) byId("high").value = byId("low").value;
+      for (const input of controls) {
+        if (input.type === "range") input.oninput?.();
+      }
+      updateDelay(true);
+    }
+    function saveSettings() {
+      const settings = {};
+      for (const input of controls) {
+        settings[input.id] = input.type === "checkbox" ? input.checked : input.value;
+      }
+      try { localStorage.setItem(preferencesKey,JSON.stringify(settings)); } catch {}
+    }
+    restoreSettings();
+    updateSummary();
+    byId("visual").addEventListener("input",refreshVisuals);
+    byId("visual").addEventListener("change",refreshVisuals);
+    document.addEventListener("change", () => {
+      saveSettings();
+      updateSummary();
+    });
+
+    if (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+      const manifest = document.createElement("link");
+      manifest.rel = "manifest";
+      manifest.href = "./manifest.webmanifest";
+      document.head.append(manifest);
+      navigator.serviceWorker?.register("./sw.js").catch(() => report("No se pudo preparar el modo sin conexión."));
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        const install = byId("installBtn");
+        install.hidden = false;
+        install.onclick = async () => {
+          install.hidden = true;
+          await event.prompt();
+        };
+      });
     }
 
     // Start with a playable pattern. Clear returns an empty drawing surface.
