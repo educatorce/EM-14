@@ -288,7 +288,7 @@ body.immersive{background:#000;overflow:hidden}
   <nav aria-label="Reproducción">
     <button id="startBtn"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" d="M6 4v16l14-8z"/></svg><span id="playText">Iniciar</span></button>
     <button id="stepBtn"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg>Paso</button>
-    <button id="stopBtn" title="Volver al patrón inicial"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>Detener</button>
+    <button id="stopBtn" title="Detener y conservar el patrón actual"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>Detener</button>
     <button id="exitBtn" aria-label="Salir del modo inmersivo">✕</button>
   </nav>
   <footer><label><span class="row">Volumen <output id="gainOut"></output></span><input type="range" id="gainControl" min="0" max="1" step="0.01" value="0.2"></label></footer>
@@ -302,7 +302,7 @@ body.immersive{background:#000;overflow:hidden}
     const byId = id => document.getElementById(id);
     let running = false;
     let timer = null;
-    let generation = 0, snapshot = null, deadline = 0;
+    let generation = 0, deadline = 0;
     let inspecting = false, inspectedCell = null;
     for (const id of ["low","high"]) {
       for (let i=1; i<=7; i++) byId(id).add(new Option(i, i));
@@ -813,8 +813,8 @@ body.immersive{background:#000;overflow:hidden}
     };
 
     function transport() {
-      byId("playText").textContent = running ? "Pausar" : snapshot ? "Reanudar" : "Iniciar";
-      byId("state").textContent = running ? "En marcha" : snapshot ? "En pausa" : "En espera";
+      byId("playText").textContent = running ? "Pausar" : generation > 0 ? "Reanudar" : "Iniciar";
+      byId("state").textContent = running ? "En marcha" : generation > 0 ? "En pausa" : "En espera";
       byId("playIcon").setAttribute("d",running ? "M6 4h3v16H6zM15 4h3v16h-3z" : "M6 4v16l14-8z");
       byId("stepBtn").disabled = running || !audioCtx;
     }
@@ -834,7 +834,6 @@ body.immersive{background:#000;overflow:hidden}
         return;
       }
       if (id !== playbackId) return;
-      snapshot ??= grid.map(row => row.slice());
       if (single === true) {
         advance();
         running = false;
@@ -856,12 +855,9 @@ body.immersive{background:#000;overflow:hidden}
     }
 
     function stopPlayback() {
-      pausePlayback();
-      if (snapshot) grid = snapshot;
-      snapshot = null;
       generation = 0;
+      pausePlayback();
       clearTrails();
-      transport();
       drawGrid();
     }
 
@@ -875,7 +871,6 @@ body.immersive{background:#000;overflow:hidden}
     };
     byId("randomBtn").onclick = () => {
       grid = grid.map(row => row.map(() => +(Math.random()<0.3)));
-      snapshot = running ? grid.map(row => row.slice()) : null;
       generation = 0;
       clearTrails();
       transport();
