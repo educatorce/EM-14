@@ -95,8 +95,42 @@
   set("inversion",1);
   check(chordNotes(62).join() === "65,69,74", "Minor triad inversion");
   set("inversion",0);
+  set("harmonicRhythm","1");
+  const sounding = () => [...voices].flatMap(voice => [...voice.oscillators].map(osc =>
+    Math.round(69 + 12*Math.log2(osc.frequency.value/440))));
+  for (const [column,expected] of [[0,"48,52,55"],[13,"53,57,60"],[18,"55,59,62"],[0,"48,52,55"]]) {
+    playEvents([column],performance.now());
+    check(voices.size === 1 && sounding().join() === expected, "Incomplete harmonic transition");
+  }
+  set("root",2);
+  set("scaleSelect","Minor");
   playEvents([0],performance.now());
-  check(voices.size === 3, "Chord voices");
+  check(sounding().join() === "50,53,57", "D minor");
+  set("root",0);
+  set("scaleSelect","Major");
+  set("harmonicRhythm","4");
+  resetHarmony();
+  playEvents([0],performance.now());
+  const firstChord = currentChord;
+  generation += 1;
+  playEvents([18],performance.now());
+  check(currentChord === firstChord, "Harmonic rhythm");
+  generation += 3;
+  playEvents([18],performance.now());
+  check(lastDegree === 4 && currentChord !== firstChord, "Fourth step");
+  set("harmonicRhythm","change");
+  const heldChord = currentChord;
+  playEvents([19],performance.now());
+  check(currentChord === heldChord, "Repeated degree");
+  set("harmonyMode","density");
+  check(populationDegree({population:6}) === 1 && populationDegree({population:36}) === 0,"Density");
+  set("harmonyMode","center");
+  check(populationDegree({population:3,center:29}) === 6,"Center");
+  set("harmonyMode","activity");
+  check(populationDegree({population:5,balance:-1}) === 4,"Decline");
+  set("harmonyMode","regions");
+  set("harmonicRhythm","4");
+  stopPlayback();
   chooseInstrument("bass");
   playEvents([2,0,4],performance.now());
   check(voices.size === 1 && lastBass === 36, "Bass priority");
@@ -159,12 +193,14 @@
   set("release",10);
   set("duration",50);
   set("panWidth",100);
+  await wait(100); // Let notes released by the previous transport check finish.
   set("delayMix",70);
   set("delayFeedback",0);
   resetDelay();
   const wet = delayGraph.wet;
   const channels = audioCtx.createChannelSplitter(2);
   const left = audioCtx.createAnalyser(), right = audioCtx.createAnalyser();
+  left.fftSize = right.fftSize = 8192;
   wet.connect(channels);
   channels.connect(left,0);
   channels.connect(right,1);
@@ -174,14 +210,14 @@
     "Voice pan or envelope duration");
   let leftPeak = 0, rightPeak = 0;
   const frame = new Float32Array(left.fftSize);
-  for (let i=0; i<12; i++) {
+  for (let i=0; i<25; i++) {
     await wait(16);
     left.getFloatTimeDomainData(frame);
     leftPeak = Math.max(leftPeak, ...frame.map(Math.abs));
     right.getFloatTimeDomainData(frame);
     rightPeak = Math.max(rightPeak, ...frame.map(Math.abs));
   }
-  check(leftPeak > 0.005 && rightPeak < 0.001, "Wet delay audio or stereo pan");
+  check(leftPeak > 0.005 && rightPeak < 0.001, `Wet delay audio or stereo pan: ${leftPeak}, ${rightPeak}`);
   wet.disconnect(channels);
   channels.disconnect();
   set("duration",1000);
